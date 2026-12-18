@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Аналитика{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h2 class="mb-0">📈 Аналитика по сметам</h2>
+    <span class="badge bg-secondary fs-6">Все суммы — без НДС</span>
+</div>
+
+<form method="get" action="/analytics" class="card card-body mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-0">С даты</label>
+            <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-0">По дату</label>
+            <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-0">Магазин</label>
+            <select name="store" class="form-select form-select-sm">
+                <option value="">Все магазины</option>
+                {% for s in stores %}
+                <option value="{{ s.id }}" {% if selected_store == s.id %}selected{% endif %}>{{ s.store_code or '' }}{{ s.code }} — {{ s.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-0">Тип работ</label>
+            <select name="work_type" class="form-select form-select-sm">
+                <option value="">Все типы работ</option>
+                {% for wt in work_types %}
+                <option value="{{ wt.id }}" {% if selected_work_type == wt.id %}selected{% endif %}>{{ wt.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-0">Статус</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">Все статусы</option>
+                {% for value, label in status_labels.items() %}
+                <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-0">Автор</label>
+            <select name="author" class="form-select form-select-sm">
+                <option value="">Все авторы</option>
+                {% for u in authors %}
+                <option value="{{ u.id }}" {% if selected_author == u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small mb-0">Разрез отчёта</label>
+            <select name="group_by" class="form-select form-select-sm">
+                {% for value, label in group_labels.items() %}
+                <option value="{{ value }}" {% if group_by == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-0">Архив</label>
+            <select name="archive" class="form-select form-select-sm">
+                <option value="all" {% if selected_archive != 'active' %}selected{% endif %}>Все сметы</option>
+                <option value="active" {% if selected_archive == 'active' %}selected{% endif %}>Без архива</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-auto">
+            <button type="submit" class="btn btn-sm btn-primary">Показать</button>
+            <a href="/analytics" class="btn btn-sm btn-outline-secondary">Сбросить</a>
+        </div>
+    </div>
+</form>
+
+{% if period_error %}
+<div class="alert alert-warning py-2">{{ period_error }}</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Смет</div>
+                <div class="fs-3 fw-bold">{{ count }}</div>
+                <div class="small text-muted">
+                    {% if date_from and date_to %}за {{ date_from|format_date }} — {{ date_to|format_date }}
+                    {% elif date_from %}с {{ date_from|format_date }}
+                    {% elif date_to %}по {{ date_to|format_date }}
+                    {% else %}за всё время{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 border-primary">
+            <div class="card-body">
+                <div class="text-muted small">Сумма без НДС</div>
+                <div class="fs-4 fw-bold">{{ total_revenue|format_price }} ₽</div>
+                <div class="small text-muted">материалы + работы</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Материалы в смете</div>
+                <div class="fs-4 fw-bold">{{ total_materials|format_price }} ₽</div>
+                <div class="small text-muted">без НДС</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Работы в смете</div>
+                <div class="fs-4 fw-bold">{{ total_works|format_price }} ₽</div>
+                <div class="small text-muted">без НДС</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Фактические расходы</div>
+                <div class="fs-4 fw-bold">{{ total_expenses|format_price }} ₽</div>
+                <div class="small text-muted">нал {{ total_cash|format_price }} / безнал {{ total_non_cash|format_price }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card h-100 border-success">
+            <div class="card-body">
+                <div class="text-muted small">Прибыль</div>
+                <div class="fs-4 fw-bold text-success">{{ total_profit|format_price }} ₽</div>
+                <div class="small text-muted">рентабельность {{ "%.2f"|format(total_profitability) }}%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-light fw-bold">
+        {% if detail %}Сметы{% else %}Свод: {{ group_labels[group_by] }}{% endif %}
+    </div>
+    <div class="card-body">
+        {% if rows %}
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    {% if detail %}
+                    <tr>
+                        <th>№ сметы</th>
+                        <th>Магазин</th>
+                        <th>Тип работ</th>
+                        <th>Дата</th>
+                        <th>Статус</th>
+                        <th>Автор</th>
+                        <th class="text-end">Сумма без НДС</th>
+                        <th class="text-end">Материалы</th>
+                        <th class="text-end">Работы</th>
+                        <th class="text-end">Расходы факт</th>
+                        <th class="text-end">Прибыль</th>
+                        <th class="text-end">Рентабельность</th>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <th>Группа</th>
+                        <th class="text-end">Смет</th>
+                        <th class="text-end">Сумма без НДС</th>
+                        <th class="text-end">Материалы</th>
+                        <th class="text-end">Работы</th>
+                        <th class="text-end">Расходы факт</th>
+                        <th class="text-end">Прибыль</th>
+                        <th class="text-end">Рентабельность</th>
+                    </tr>
+                    {% endif %}
+                </thead>
+                <tbody>
+                    {% if detail %}
+                    {% for row in rows %}
+                    <tr>
+                        <td><a href="/smeta/{{ row.smeta.id }}"><strong>{{ row.smeta.full_number }}</strong></a></td>
+                        <td>{{ row.store_label }}</td>
+                        <td>{{ row.work_type_label }}</td>
+                        <td>{{ row.smeta.created_at|format_date }}</td>
+                        <td>{{ row.status_label }}</td>
+                        <td>{{ row.author_label }}</td>
+                        <td class="text-end">{{ row.revenue|format_price }}</td>
+                        <td class="text-end">{{ row.materials|format_price }}</td>
+                        <td class="text-end">{{ row.works|format_price }}</td>
+                        <td class="text-end">{{ row.expenses|format_price }}</td>
+                        <td class="text-end">{{ row.profit|format_price }}</td>
+                        <td class="text-end">
+                            <span class="badge {% if row.profitability >= 0 %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ "%.2f"|format(row.profitability) }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    {% for row in rows %}
+                    <tr>
+                        <td><strong>{{ row.label }}</strong></td>
+                        <td class="text-end">{{ row.count }}</td>
+                        <td class="text-end">{{ row.revenue|format_price }}</td>
+                        <td class="text-end">{{ row.materials|format_price }}</td>
+                        <td class="text-end">{{ row.works|format_price }}</td>
+                        <td class="text-end">{{ row.expenses|format_price }}</td>
+                        <td class="text-end">{{ row.profit|format_price }}</td>
+                        <td class="text-end">
+                            <span class="badge {% if row.profitability >= 0 %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ "%.2f"|format(row.profitability) }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% endif %}
+                </tbody>
+                {% if rows %}
+                <tfoot class="table-light fw-bold">
+                    {% if detail %}
+                    <tr>
+                        <td colspan="6">Итого: {{ count }} смет</td>
+                        <td class="text-end">{{ total_revenue|format_price }}</td>
+                        <td class="text-end">{{ total_materials|format_price }}</td>
+                        <td class="text-end">{{ total_works|format_price }}</td>
+                        <td class="text-end">{{ total_expenses|format_price }}</td>
+                        <td class="text-end">{{ total_profit|format_price }}</td>
+                        <td class="text-end">{{ "%.2f"|format(total_profitability) }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td>Итого: {{ count }} смет</td>
+                        <td class="text-end">{{ count }}</td>
+                        <td class="text-end">{{ total_revenue|format_price }}</td>
+                        <td class="text-end">{{ total_materials|format_price }}</td>
+                        <td class="text-end">{{ total_works|format_price }}</td>
+                        <td class="text-end">{{ total_expenses|format_price }}</td>
+                        <td class="text-end">{{ total_profit|format_price }}</td>
+                        <td class="text-end">{{ "%.2f"|format(total_profitability) }}%</td>
+                    </tr>
+                    {% endif %}
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">По выбранным фильтрам смет нет.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

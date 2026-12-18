@@ -1,0 +1,218 @@
+<div class="pane-inner">
+    <!-- ==================== ПОЗИЦИИ СМЕТЫ ==================== -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">📄 Позиции сметы (<span class="items-count">{{ smeta.items|length }}</span>)</h5>
+            <small>Работы вносятся здесь. Материалы добавляются во вкладке «Расходы» и попадают в смету с коэффициентом.</small>
+        </div>
+        <div class="card-body p-0">
+            {% if smeta.items %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0 align-middle" id="itemsTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 40px;">№</th>
+                            <th style="width: 100px;">Тип</th>
+                            <th>Описание</th>
+                            <th style="width: 90px;">Ед.</th>
+                            <th style="width: 110px;">Кол-во</th>
+                            <th style="width: 120px;">Цена</th>
+                            <th style="width: 130px;">Всего</th>
+                            <th style="width: 90px;">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in smeta.items|sort(attribute='sort_order') %}
+                        <tr data-item-id="{{ item.id }}">
+                            <td>{{ loop.index }}</td>
+                            {% if item.item_type == 'material' %}
+                            <td><span class="badge bg-info">Материал</span></td>
+                            <td>{{ item.description }}</td>
+                            <td>{{ item.unit }}</td>
+                            <td class="text-end">{{ item.quantity }}</td>
+                            <td class="text-end">{{ "{:,.2f}".format(item.price) }}</td>
+                            <td class="text-end"><strong>{{ "{:,.2f}".format(item.total_without_nds or 0) }}</strong></td>
+                            <td class="text-center text-muted" title="Материалы редактируются во вкладке «Расходы»">
+                                <small>🔗 <a href="#costs" class="text-decoration-none" data-goto-pane="costs">в расходах</a></small>
+                            </td>
+                            {% else %}
+                            <td>
+                                <select class="form-select form-select-sm item-field" data-field="item_type" disabled title="В общую смету вносятся только работы">
+                                    <option value="work" selected>Работа</option>
+                                </select>
+                            </td>
+                            <td>
+                                <input type="text" class="form-control form-control-sm item-field" data-field="description" value="{{ item.description }}" {% if not can_edit %}disabled{% endif %}>
+                            </td>
+                            <td>
+                                <select class="form-select form-select-sm item-field" data-field="unit" {% if not can_edit %}disabled{% endif %}>
+                                    {% for u in units %}
+                                    <option value="{{ u.name }}" {% if item.unit == u.name %}selected{% endif %}>{{ u.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" class="form-control form-control-sm text-end item-field" data-field="quantity" value="{{ item.quantity }}" {% if not can_edit %}disabled{% endif %}>
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" class="form-control form-control-sm text-end item-field" data-field="price" value="{{ item.price }}" {% if not can_edit %}disabled{% endif %}>
+                            </td>
+                            <td class="text-end"><strong class="item-total">{{ "{:,.2f}".format(item.total_without_nds or 0) }}</strong></td>
+                            <td>
+                                {% if can_edit %}
+                                <form method="post" action="/smeta/{{ smeta.id }}/delete-item/{{ item.id }}" data-ajax-pane="items" class="d-inline" onsubmit="return confirm('Удалить позицию?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">🗑</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <p class="text-muted mb-0">Позиций пока нет. Добавьте из тарифа или вручную.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ==================== ИТОГИ СМЕТЫ ==================== -->
+    <div class="card mb-4" id="totalsCard">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0">💰 Итоги сметы</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-bordered mb-0">
+                <tbody>
+                    <tr>
+                        <th style="width: 60%;">ИТОГО МАТЕРИАЛ <small class="text-muted">(с коэффициентом {{ "{:g}".format(material_coefficient) }})</small></th>
+                        <td class="text-end"><strong id="totals-material">{{ "{:,.2f}".format(smeta.total_material or 0) }} ₽</strong></td>
+                    </tr>
+                    <tr>
+                        <th>ИТОГО РАБОТА</th>
+                        <td class="text-end"><strong id="totals-work">{{ "{:,.2f}".format(smeta.total_work or 0) }} ₽</strong></td>
+                    </tr>
+                    <tr class="table-light">
+                        <th>ИТОГО ВСЕГО БЕЗ НДС</th>
+                        <td class="text-end"><strong id="totals-wonds">{{ "{:,.2f}".format(smeta.total_without_nds or 0) }} ₽</strong></td>
+                    </tr>
+                    <tr>
+                        <th>НДС {{ smeta.dogovor.nds_rate.rate if smeta.dogovor and smeta.dogovor.nds_rate else '7' }}%</th>
+                        <td class="text-end"><strong id="totals-nds">{{ "{:,.2f}".format(smeta.nds_amount or 0) }} ₽</strong></td>
+                    </tr>
+                    <tr class="table-success">
+                        <th class="fs-5">ИТОГО ВСЕГО С НДС</th>
+                        <td class="text-end"><strong class="fs-4" id="totals-wnds">{{ "{:,.2f}".format(smeta.total_with_nds or 0) }} ₽</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if can_edit %}
+    <!-- ==================== ДОБАВЛЕНИЕ ИЗ ТАРИФА (AJAX, фильтр по договору) ==================== -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">➕ Добавить позицию из тарифа</h5>
+        </div>
+        <div class="card-body">
+            {% if smeta.dogovor %}
+            <div class="alert alert-info d-flex align-items-center mb-3 py-2">
+                <span class="fs-5 me-2">🔒</span>
+                <div>
+                    <strong>Фильтр по договору активен:</strong>
+                    только позиции договора
+                    <span class="badge bg-primary">{{ smeta.dogovor.number }}</span>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning d-flex align-items-center mb-3 py-2">
+                <span class="fs-5 me-2">⚠️</span>
+                <div><strong>Договор не выбран!</strong> Поиск тарифа требует привязки сметы к договору.</div>
+            </div>
+            {% endif %}
+
+            <form id="tarifSearchForm" class="row g-2 align-items-end" data-smeta-id="{{ smeta.id }}">
+                <div class="col-md-3">
+                    <label class="form-label">Категория</label>
+                    <select name="category" class="form-select">
+                        <option value="">— любая —</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Описание (поиск)</label>
+                    <input type="text" name="description" class="form-control" placeholder="Например: пандус, монтаж...">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Цена от</label>
+                    <input type="number" name="price_from" class="form-control" step="0.01" placeholder="0.00">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Цена до</label>
+                    <input type="number" name="price_to" class="form-control" step="0.01" placeholder="0.00">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">🔍 Найти</button>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted">Из тарифа добавляются работы. Материалы вносятся во вкладке «Расходы».</small>
+                </div>
+            </form>
+
+            <hr>
+            <div id="tarifResults">
+                <div class="text-muted small">Введите фильтры и нажмите «Найти» — результаты появятся здесь.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ДОБАВЛЕНИЕ ВРУЧНУЮ ==================== -->
+    <div class="card mb-4">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">✏️ Добавить позицию вручную (вне тарифа)</h5>
+        </div>
+        <div class="card-body">
+            <form method="post" action="/smeta/{{ smeta.id }}/add-manual" data-ajax-pane="items" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label">Описание *</label>
+                    <input type="text" name="description" class="form-control" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Цена *</label>
+                    <input type="number" name="price" class="form-control" step="0.01" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Ед. изм. *</label>
+                    <select name="unit" class="form-select" required>
+                        {% for u in units %}
+                        <option value="{{ u.name }}">{{ u.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label">Кол-во *</label>
+                    <input type="number" name="quantity" class="form-control" step="0.01" value="1" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Тип</label>
+                    <input type="text" class="form-control" value="Работа" disabled>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">+ Добавить</button>
+                </div>
+            </form>
+            <small class="text-muted">Данные подрядчика подставятся автоматически из договора. Материалы добавляются во вкладке «Расходы».</small>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary py-2">
+        🔒 Смета доступна только для просмотра: добавление и изменение позиций недоступно.
+    </div>
+    {% endif %}
+</div>

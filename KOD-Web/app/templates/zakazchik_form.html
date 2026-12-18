@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ "Редактирование" if zakazchik else "Создание" }} заказчика{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>{{ "✏️ Редактирование" if zakazchik else "➕ Создание нового" }} заказчика</h2>
+    <a href="/zakazchiki" class="btn btn-secondary">← К списку</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger">
+    <strong>Ошибка:</strong> {{ error }}
+</div>
+{% endif %}
+
+<form method="post" action="{{ '/zakazchiki/' + zakazchik.id|string + '/edit' if zakazchik else '/zakazchiki/create' }}">
+    <div class="mb-3">
+        <label for="store_code" class="form-label">Код магазина (префикс сметы)</label>
+        <input type="text" 
+               class="form-control" 
+               id="store_code" 
+               name="store_code" 
+               value="{{ zakazchik.store_code or '' }}" 
+               placeholder="Например: СМ, КР, МСК"
+               maxlength="10">
+        <small class="text-muted">
+            Этот код будет использоваться как префикс в номере сметы. 
+            Например, для "СМ" + код заказчика "013" получится "СМ013/..."
+        </small>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">Данные заказчика</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Код заказчика *</label>
+                    <input type="text" name="code" class="form-control" 
+                           value="{{ zakazchik.code if zakazchik else '' }}" 
+                           placeholder="Например: 013" 
+                           maxlength="10" required>
+                    <div class="form-text">Уникальный код (до 10 символов). Например: 013</div>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label class="form-label">Наименование *</label>
+                    <input type="text" name="name" class="form-control" 
+                           value="{{ zakazchik.name if zakazchik else '' }}" 
+                           placeholder="Например: Самара Мега" required>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Адрес</label>
+                <textarea name="address" class="form-control" rows="2" 
+                          placeholder="Полный адрес заказчика">{{ zakazchik.address if zakazchik else '' }}</textarea>
+            </div>
+        </div>
+    </div>
+    
+    {% if zakazchik %}
+    <div class="alert alert-info">
+        <strong>ℹ️ Примечание:</strong> Изменение кода заказчика повлияет на нумерацию новых смет (например, СМ<strong>{{ zakazchik.code }}</strong>/СМР001). Уже созданные сметы сохранят свой номер.
+    </div>
+    {% endif %}
+    
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-lg">
+            {{ "💾 Сохранить изменения" if zakazchik else "➕ Создать заказчика" }}
+        </button>
+        <a href="/zakazchiki" class="btn btn-secondary btn-lg">Отмена</a>
+    </div>
+</form>
+
+{% endblock %}

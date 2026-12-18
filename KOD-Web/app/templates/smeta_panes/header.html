@@ -1,0 +1,181 @@
+<div class="pane-inner" data-full-number="{{ smeta.full_number }}">
+    <!-- Кнопки действий слоя «Шапка» -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h4 class="mb-0">
+            <span id="headerStatusBadge">
+            {% if smeta.status == 'draft' %}<span class="badge bg-secondary">Черновик</span>
+            {% elif smeta.status == 'on_approval' %}<span class="badge bg-warning text-dark">На согласовании</span>
+            {% elif smeta.status == 'approved' %}<span class="badge bg-success">Согласована</span>
+            {% elif smeta.status == 'paid' %}<span class="badge bg-primary">Оплачена</span>
+            {% elif smeta.status == 'archived' %}<span class="badge bg-dark">Архив</span>
+            {% endif %}
+            </span>
+        </h4>
+        <div class="d-flex gap-2 flex-wrap">
+            {% if can_edit %}
+            <button type="button" id="headerEditToggle" class="btn btn-outline-primary btn-sm">✏️ Редактировать шапку</button>
+            {% endif %}
+            <a href="/smeta/{{ smeta.id }}/export" class="btn btn-success btn-sm">📥 Экспорт в Excel</a>
+            {% if can_delete %}
+            <form method="post" action="/smeta/{{ smeta.id }}/delete" style="display:inline" onsubmit="return confirm('Удалить смету? Это действие нельзя отменить.');">
+                <button type="submit" class="btn btn-danger btn-sm">🗑 Удалить смету</button>
+            </form>
+            {% endif %}
+            <a href="/smeta" class="btn btn-outline-secondary btn-sm">← К списку смет</a>
+        </div>
+    </div>
+
+    {% if smeta.is_locked %}
+    <div class="alert alert-secondary py-2 mb-3">
+        🔒 Смета составлена по базе расценок, которая переведена в архив.
+        Доступен только просмотр; изменить статус сметы может менеджер или администратор.
+    </div>
+    {% endif %}
+
+    <!-- ==================== РЕЖИМ ПРОСМОТРА ==================== -->
+    <div id="headerView">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <small class="text-muted d-block">Заказчик</small>
+                <strong>{{ smeta.zakazchik.name if smeta.zakazchik else '—' }}</strong>
+                {% if smeta.zakazchik and smeta.zakazchik.store_code %}
+                    <small class="text-muted d-block">префикс: {{ smeta.zakazchik.store_code }}</small>
+                {% endif %}
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Договор</small>
+                {% if smeta.dogovor %}
+                    <strong>{{ smeta.dogovor.number }}</strong>
+                    <br><small class="text-muted">{{ smeta.dogovor.contractor_name }}{% if smeta.dogovor.contractor_branch %} ({{ smeta.dogovor.contractor_branch }}){% endif %}</small>
+                {% else %}
+                    <span class="text-danger">Не указан</span>
+                {% endif %}
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Тип работ</small>
+                <strong>{{ smeta.work_type.code }} — {{ smeta.work_type.name }}</strong>
+            </div>
+            <div class="col-md-3">
+                <label class="text-muted d-block" for="headerDateInput">Дата составления</label>
+                <input type="date" id="headerDateInput" class="form-control form-control-sm"
+                       value="{{ smeta.created_at.strftime('%Y-%m-%d') if smeta.created_at }}" {% if not can_edit %}disabled{% endif %}>
+                <small class="text-muted d-block mt-1">Автор: {{ smeta.author.full_name or smeta.author.username if smeta.author else '—' }}</small>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted d-block">Объект и адрес</small>
+                <div class="fw-medium">{{ smeta.object_name or '—' }}{% if smeta.object_address %}, {{ smeta.object_address }}{% endif %}</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted d-block">Наименование работ</small>
+                <div class="fw-medium">{{ smeta.work_name or '—' }}</div>
+            </div>
+            <div class="col-12">
+                <label class="text-muted d-block" for="headerNoteInput">Примечание</label>
+                <textarea id="headerNoteInput" class="form-control" rows="2" {% if not can_edit %}disabled{% endif %}>{{ smeta.note or '' }}</textarea>
+            </div>
+            {% if can_edit %}
+            <div class="col-12 d-flex justify-content-end">
+                <button type="button" id="headerQuickSave" class="btn btn-sm btn-success" title="Сохранить дату составления и примечание">
+                    💾 Сохранить дату и примечание
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if can_edit %}
+    <!-- ==================== РЕЖИМ РЕДАКТИРОВАНИЯ (скрыт) ==================== -->
+    <div id="headerEdit" class="d-none">
+        <form id="headerEditForm" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Заказчик *</label>
+                <select name="zakazchik_id" class="form-select" required>
+                    {% for z in zakazchiki %}
+                    <option value="{{ z.id }}" {% if smeta.zakazchik_id == z.id %}selected{% endif %}>{{ z.code }} — {{ z.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Договор *</label>
+                <select name="dogovor_id" class="form-select" required>
+                    {% for d in dogovory %}
+                    <option value="{{ d.id }}" {% if smeta.dogovor_id == d.id %}selected{% endif %}>{{ d.number }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Тип работ *</label>
+                <select name="work_type_id" class="form-select" required>
+                    {% for wt in work_types %}
+                    <option value="{{ wt.id }}" {% if smeta.work_type_id == wt.id %}selected{% endif %}>{{ wt.code }} — {{ wt.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Объект *</label>
+                <input type="text" name="object_name" class="form-control" value="{{ smeta.object_name or '' }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Адрес объекта</label>
+                <input type="text" name="object_address" class="form-control" value="{{ smeta.object_address or '' }}">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Наименование работ *</label>
+                <input type="text" name="work_name" class="form-control" value="{{ smeta.work_name or '' }}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Дата составления</label>
+                <input type="date" name="created_at" class="form-control" value="{{ smeta.created_at.strftime('%Y-%m-%d') if smeta.created_at }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label">Примечание</label>
+                <textarea name="note" class="form-control" rows="2">{{ smeta.note or '' }}</textarea>
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">💾 Сохранить</button>
+                <button type="button" id="headerEditCancel" class="btn btn-outline-secondary">Отмена</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <hr class="my-3">
+
+    {% if can_change_status %}
+    {% if is_archived %}
+    <div class="alert alert-warning py-2 mb-2">📦 Смета в архиве — правки и смена статуса доступны только менеджеру или администратору.</div>
+    {% endif %}
+    <!-- ==================== УПРАВЛЕНИЕ СТАТУСОМ ==================== -->
+    <div class="mb-2">
+        <small class="text-muted d-block mb-2">⚙️ Изменить статус (Черновик → На согласовании → Согласована → Оплачена → Архив):</small>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <form method="post" action="/smeta/{{ smeta.id }}/update-status" data-ajax-pane="header" class="d-inline">
+                <button type="submit" name="status" value="draft" class="btn btn-sm {% if smeta.status == 'draft' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">📝 Черновик</button>
+            </form>
+            <form method="post" action="/smeta/{{ smeta.id }}/update-status" data-ajax-pane="header" class="d-inline">
+                <button type="submit" name="status" value="on_approval" class="btn btn-sm {% if smeta.status == 'on_approval' %}btn-warning active{% else %}btn-outline-warning{% endif %}">📤 На согласовании</button>
+            </form>
+
+            {% if smeta.status != 'approved' %}
+            <form method="post" action="/smeta/{{ smeta.id }}/approve" data-ajax-pane="header" class="d-inline-flex align-items-center gap-2">
+                <input type="number" name="sequential_number" class="form-control form-control-sm" placeholder="Номер (авто)" min="1" style="width: 130px;" title="Оставьте пустым для автоприсвоения">
+                <button type="submit" class="btn btn-sm btn-success">✅ Согласовать</button>
+            </form>
+            {% else %}
+            <span class="badge bg-success align-self-center">✅ Согласована (№{{ smeta.full_number }})</span>
+            {% endif %}
+
+            <form method="post" action="/smeta/{{ smeta.id }}/update-status" data-ajax-pane="header" class="d-inline">
+                <button type="submit" name="status" value="paid" class="btn btn-sm {% if smeta.status == 'paid' %}btn-primary active{% else %}btn-outline-primary{% endif %}">💳 Оплачена</button>
+            </form>
+            <form method="post" action="/smeta/{{ smeta.id }}/update-status" data-ajax-pane="header" class="d-inline">
+                <button type="submit" name="status" value="archived" class="btn btn-sm {% if smeta.status == 'archived' %}btn-dark active{% else %}btn-outline-dark{% endif %}">📦 Архив</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    {% if is_archived %}
+    <div class="alert alert-secondary py-2 mb-2">📦 Смета в архиве — изменения и смена статуса доступны только менеджеру или администратору.</div>
+    {% endif %}
+    {% endif %}
+</div>

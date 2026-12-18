@@ -1,0 +1,35 @@
+# Secrets
+.env
+*.pem
+*.key
+*.env
+!deploy/*.env.example
+
+# Live databases
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+!build_assets/smeta_clean.db
+!KOD-Web/data/smeta_clean.db
+
+# Working / scratch dirs
+exports/
+import_tmp/
+_work/
+_backup_*/
+Source/
+KOD-Win/
+
+# Archives and dist artifacts
+*.zip
+*.tar.gz
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Office temp
+~$*

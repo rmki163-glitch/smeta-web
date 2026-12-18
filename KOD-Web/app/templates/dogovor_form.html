@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ "Редактирование" if dogovor else "Создание" }} договора{% endblock %}
+{% block content %}
+<h2 class="mb-4">{{ "Редактирование" if dogovor else "Создание нового" }} договора</h2>
+
+<form method="post" action="{{ '/dogovory/' + dogovor.id|string + '/edit' if dogovor else '/dogovory/create' }}">
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">Данные договора</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Номер договора *</label>
+                <input type="text" name="number" class="form-control" value="{{ dogovor.number if dogovor else '' }}" placeholder="Например: №01/846 от 21.09.2021г." required>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Наименование подрядчика *</label>
+                    <input type="text" name="contractor_name" class="form-control" value="{{ dogovor.contractor_name if dogovor else 'ВЭК СЕРВИС' }}" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Отделение поставщика (ИНН/КПП) *</label>
+                    <input type="text" name="contractor_branch" class="form-control" value="{{ dogovor.contractor_branch if dogovor else '4074177000' }}" required>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">E-mail поставщика *</label>
+                    <input type="email" name="contractor_email" class="form-control" value="{{ dogovor.contractor_email if dogovor else 'mohovm@vekservis.ru' }}" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Ставка НДС по договору *</label>
+                    <select name="nds_rate_id" class="form-select" required>
+                        {% for rate in nds_rates %}
+                        <option value="{{ rate.id }}" {% if dogovor and dogovor.nds_rate_id == rate.id %}selected{% endif %}>
+                            {{ rate.rate }}% ({{ rate.description }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-lg">{{ "Сохранить изменения" if dogovor else "Создать договор" }}</button>
+        <a href="/dogovory" class="btn btn-secondary btn-lg">Отмена</a>
+    </div>
+</form>
+{% endblock %}

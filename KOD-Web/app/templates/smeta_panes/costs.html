@@ -1,0 +1,166 @@
+<div class="pane-inner">
+    <!-- ==================== ПАНЕЛЬ КОЭФФИЦИЕНТА МАТЕРИАЛОВ ==================== -->
+    <div class="alert alert-primary d-flex flex-wrap align-items-center gap-3 py-2" data-smeta-id="{{ smeta.id }}">
+        <div>
+            <span class="fw-bold">🧮 Коэффициент материалов:</span>
+            <input type="number" id="globalCoefficient" class="form-control form-control-sm d-inline-block text-end"
+                   value="{{ "{:g}".format(material_coefficient) }}" min="1" max="5" step="0.01" style="width: 90px;" {% if not can_edit %}disabled{% endif %}>
+            <small class="text-muted">диапазон 1.00–5.00, по умолчанию 1.6</small>
+        </div>
+        {% if can_edit %}
+        <button type="button" id="applyCoefficientBtn" class="btn btn-sm btn-primary">
+            🔄 Применить ко всем материалам
+        </button>
+        {% endif %}
+        <div class="ms-auto text-end small">
+            <div>Всего позиций: <strong class="costs-count">{{ costs|length }}</strong></div>
+            <div>Сумма расходов: <strong class="costs-sum">{{ "{:,.2f}".format(profitability.cash_expenses + profitability.non_cash_expenses) }} ₽</strong></div>
+        </div>
+    </div>
+    <div class="small text-muted mb-2">
+        💡 <b>Материалы</b> вносятся только здесь и автоматически попадают в общую смету:
+        Цена в смете = Цена базовая × Коэффициент (цена в расходах всегда ниже, чем в смете).
+        <b>Работы</b> в таблице расходов — это фактические затраты, в общую смету они не попадают.
+    </div>
+
+    <!-- ==================== ТАБЛИЦА РАСХОДОВ ==================== -->
+    <div class="card mb-4">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">💰 Расходы сметы (<span class="costs-count">{{ costs|length }}</span>)</h5>
+        </div>
+        <div class="card-body">
+            {% if costs %}
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle" id="costsTable">
+                    <thead class="table-light text-center">
+                        <tr>
+                            <th style="width: 36px;">№</th>
+                            <th style="width: 110px;">Вид</th>
+                            <th>Наименование</th>
+                            <th style="width: 80px;">Ед.изм</th>
+                            <th style="width: 90px;">Кол-во</th>
+                            <th style="width: 110px;">Цена базовая</th>
+                            <th style="width: 80px;">Коэф.</th>
+                            <th style="width: 120px;">Сумма</th>
+                            <th style="width: 100px;">Оплата</th>
+                            <th style="width: 130px;">№ счёта</th>
+                            <th style="width: 140px;">Дата счёта</th>
+                            <th style="width: 60px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cost in costs %}
+                        <tr data-cost-id="{{ cost.id }}">
+                            <td class="text-center">{{ loop.index }}</td>
+                            <td>
+                                <select class="form-select form-select-sm cost-field" data-field="item_type" {% if not can_edit %}disabled{% endif %}>
+                                    <option value="material" {% if cost.item_type == 'material' %}selected{% endif %}>Материал</option>
+                                    <option value="work" {% if cost.item_type == 'work' %}selected{% endif %}>Работа</option>
+                                </select>
+                            </td>
+                            <td><input type="text" class="form-control form-control-sm cost-field" data-field="name" value="{{ cost.name or '' }}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td>
+                                <select class="form-select form-select-sm cost-field" data-field="unit" {% if not can_edit %}disabled{% endif %}>
+                                    {% for u in units %}
+                                    <option value="{{ u.name }}" {% if cost.unit == u.name %}selected{% endif %}>{{ u.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td><input type="number" step="0.001" class="form-control form-control-sm text-end cost-field" data-field="quantity" value="{{ cost.quantity or 0 }}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td><input type="number" step="0.01" class="form-control form-control-sm text-end cost-field" data-field="base_price" value="{{ cost.base_price or 0 }}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td><input type="number" step="0.01" min="1" max="5" class="form-control form-control-sm text-end cost-field" data-field="coefficient" value="{{ "{:g}".format(cost.coefficient if cost.coefficient else 1.6) }}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td><input type="number" step="0.01" class="form-control form-control-sm text-end cost-field cost-amount" data-field="amount" value="{{ "%.2f"|format(cost.amount or 0) }}" title="Сумма расхода (без наценки)" {% if not can_edit %}disabled{% endif %}></td>
+                            <td>
+                                <select class="form-select form-select-sm cost-field" data-field="payment_type" {% if not can_edit %}disabled{% endif %}>
+                                    <option value="cash" {% if cost.payment_type == 'cash' %}selected{% endif %}>Нал</option>
+                                    <option value="non_cash" {% if cost.payment_type == 'non_cash' %}selected{% endif %}>Безнал</option>
+                                </select>
+                            </td>
+                            <td><input type="text" class="form-control form-control-sm cost-field" data-field="bank_account_number" value="{{ cost.bank_account_number or '' }}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td><input type="date" class="form-control form-control-sm cost-field" data-field="bank_account_date" value="{% if cost.bank_account_date %}{{ cost.bank_account_date.strftime('%Y-%m-%d') }}{% endif %}" {% if not can_edit %}disabled{% endif %}></td>
+                            <td class="text-center">
+                                {% if can_edit %}
+                                <form method="post" action="/smeta/{{ smeta.id }}/costs/{{ cost.id }}/delete" data-ajax-pane="costs" class="d-inline" onsubmit="return confirm('Удалить расход?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">🗑</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="7" class="text-end">Наличные: {{ "{:,.2f}".format(profitability.cash_expenses) }} ₽ · Безналичные: {{ "{:,.2f}".format(profitability.non_cash_expenses) }} ₽ ·</td>
+                            <td class="text-end" id="costsTotalCell">{{ "{:,.2f}".format(profitability.cash_expenses + profitability.non_cash_expenses) }} ₽</td>
+                            <td colspan="4"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% if can_edit %}
+            <div class="small text-muted">Изменения в ячейках сохраняются автоматически (AJAX).</div>
+            {% endif %}
+            {% else %}
+            <p class="text-muted mb-0">Расходы ещё не добавлены. Материалы из слоя «Работы и материалы» появляются здесь автоматически.</p>
+            {% endif %}
+
+            {% if can_edit %}
+            <hr class="my-4">
+
+            <!-- Форма добавления нового расхода -->
+            <h6 class="mb-3 text-primary">➕ Добавить новую позицию расхода</h6>
+            <form method="post" action="/smeta/{{ smeta.id }}/add-cost" data-ajax-pane="costs" class="row g-2 small">
+                <div class="col-md-2">
+                    <label class="form-label mb-1">Вид расхода</label>
+                    <select name="item_type" class="form-select form-select-sm">
+                        <option value="material">Материал</option>
+                        <option value="work">Работа</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-1">Наименование *</label>
+                    <input type="text" name="name" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Ед.изм</label>
+                    <select name="unit" class="form-select form-select-sm">
+                        {% for u in units %}
+                        <option value="{{ u.name }}">{{ u.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Кол-во</label>
+                    <input type="number" step="0.001" name="quantity" value="0" class="form-control form-control-sm text-end">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Цена базовая</label>
+                    <input type="number" step="0.01" name="base_price" value="0" class="form-control form-control-sm text-end">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Сумма (если без базы)</label>
+                    <input type="number" step="0.01" name="amount" value="0" class="form-control form-control-sm text-end">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Оплата</label>
+                    <select name="payment_type" class="form-select form-select-sm">
+                        <option value="cash">Наличные</option>
+                        <option value="non_cash">Безналичные</option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">№ счёта</label>
+                    <input type="text" name="bank_account_number" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label mb-1">Дата счёта</label>
+                    <input type="date" name="bank_account_date" class="form-control form-control-sm">
+                </div>
+                <div class="col-12 mt-3 text-end">
+                    <button type="submit" class="btn btn-sm btn-primary">➕ Добавить позицию</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>

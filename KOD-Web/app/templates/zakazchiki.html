@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Заказчики{% endblock %}
+{% block content %}
+{% set role = request.state.user.role if request.state.user else 'engineer' %}
+{% set can_manage = role in ('manager', 'admin') %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>👥 Список заказчиков</h2>
+    {% if can_manage %}
+    <a href="/zakazchiki/create" class="btn btn-success">+ Добавить заказчика</a>
+    {% endif %}
+</div>
+
+{% if items %}
+<div class="table-responsive">
+    <table class="table table-striped table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th style="width: 100px;">Код</th>
+                <th style="width: 120px;">Код магазина</th>
+                <th>Наименование</th>
+                <th>Адрес</th>
+                <th style="width: 130px;">Дата создания</th>
+                <th style="width: 220px;">Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td><strong>{{ item.code }}</strong></td>
+                <td>
+                    {% if item.store_code %}
+                        <span class="badge bg-info text-dark">{{ item.store_code }}</span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.address or '-' }}</td>
+                <td>{{ item.created_at.strftime('%d.%m.%Y') if item.created_at else '-' }}</td>
+                <td>
+                    {% if can_manage %}
+                    <div class="d-flex gap-2">
+                        <a href="/zakazchiki/{{ item.id }}/edit" class="btn btn-sm btn-primary">️ Изменить</a>
+                        <form method="post" action="/zakazchiki/{{ item.id }}/delete" style="display:inline" 
+                              onsubmit="return confirm('Удалить заказчика «{{ item.name }}»? Это действие нельзя отменить.');">
+                            <button type="submit" class="btn btn-sm btn-danger">🗑 Удалить</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+    <h5>Заказчиков пока нет</h5>
+    <p>Добавьте первого заказчика, нажав кнопку выше.</p>
+</div>
+{% endif %}
+
+{% endblock %}

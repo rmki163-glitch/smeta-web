@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token }}">
+    <title>{% block title %}Система учёта смет{% endblock %}</title>
+    <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- <script src="https://unpkg.com/htmx.org@1.9.10"></script> -->
+	<style>
+		.navbar-brand { font-weight: bold; }
+		.card-stat { transition: transform 0.2s; }
+		.card-stat:hover { transform: translateY(-5px); }
+		.table-sm td, .table-sm th { font-size: 0.9rem; vertical-align: middle; }
+		/* Новый стиль для таблицы смет */
+		.table td, .table th { 
+			vertical-align: middle; 
+		}
+		.table td:nth-child(4) {
+			max-width: 300px;
+			word-wrap: break-word;
+		}
+	</style>
+</head>
+<body>
+    {% set nav_user = request.state.user %}
+    {% set nav_path = request.url.path %}
+    {% macro nav_item(href, label) %}
+    <li class="nav-item">
+        <a class="nav-link {% if nav_path == href %}active fw-bold{% endif %}" href="{{ href }}">{{ label }}</a>
+    </li>
+    {% endmacro %}
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="/">📊 Система учёта смет</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    {{ nav_item("/", "Главная") }}
+                    {{ nav_item("/smeta", "Сметы") }}
+                    {{ nav_item("/tarif", "Тариф") }}
+                    {% set refs_active = nav_path.startswith("/zakazchiki") or nav_path.startswith("/dogovory") or nav_path.startswith("/work-types") %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {% if refs_active %}active fw-bold{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Справочники
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/zakazchiki">Заказчики</a></li>
+                            <li><a class="dropdown-item" href="/dogovory">Договоры</a></li>
+                            <li><a class="dropdown-item" href="/work-types">Типы работ</a></li>
+                        </ul>
+                    </li>
+                    {% if nav_user and nav_user.can_manage %}
+                    {{ nav_item("/analytics", "Аналитика") }}
+                    {% endif %}
+                </ul>
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    {% if nav_user and nav_user.can_manage %}
+                    {{ nav_item("/stores/access", "Доступ инженеров") }}
+                    {% endif %}
+                    {% if nav_user and nav_user.is_admin %}
+                    {% set admin_active = nav_path.startswith("/tarif/bases") or nav_path.startswith("/utilities") or nav_path.startswith("/users") %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {% if admin_active %}active fw-bold{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Администрирование
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="/tarif/bases">Управление расценками</a></li>
+                            <li><a class="dropdown-item" href="/utilities">Утилиты</a></li>
+                            <li><a class="dropdown-item" href="/users">Пользователи</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            👤 {{ nav_user.full_name or nav_user.username if nav_user else 'Гость' }}
+                            {% if nav_user %}<span class="badge bg-light text-dark ms-1">{{ nav_user.role_label }}</span>{% endif %}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="/change-password">Сменить пароль</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="/logout">
+                                    <button type="submit" class="dropdown-item">Выйти</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+    <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script>
+    /* CSRF: токен в мета-теге, подставляется во все формы и AJAX-запросы */
+    (function () {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        const token = meta ? meta.content : '';
+        window.SMETA_CSRF_TOKEN = token;
+
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            init = init || {};
+            const method = String(init.method || 'GET').toUpperCase();
+            if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+                const headers = new Headers(init.headers || {});
+                if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+                init = Object.assign({}, init, { headers: headers });
+            }
+            return nativeFetch(input, init);
+        };
+
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            if (!form.querySelector('input[name="csrf_token"]')) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'csrf_token';
+                input.value = token;
+                form.appendChild(input);
+            }
+        }, true);
+    })();
+    </script>
+</body>
+</html>

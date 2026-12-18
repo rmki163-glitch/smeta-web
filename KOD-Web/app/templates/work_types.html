@@ -1,0 +1,53 @@
+<!-- app/templates/work_types.html -->
+{% extends "base.html" %}
+{% block title %}Типы работ{% endblock %}
+{% block content %}
+{% set role = request.state.user.role if request.state.user else 'engineer' %}
+{% set can_manage = role in ('manager', 'admin') %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>🔧 Типы работ</h2>
+    {% if can_manage %}
+    <a href="/work-types/create" class="btn btn-primary">+ Добавить тип работ</a>
+    {% endif %}
+</div>
+
+{% if items %}
+<div class="table-responsive card">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th style="width: 150px;">Код</th>
+                <th>Название</th>
+                <th>Описание</th>
+                <th style="width: 200px;" class="text-end">Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <!-- СТРОГО ИСПРАВЛЕНО: возвращен оригинальный .code из реальной структуры БД -->
+                <td><span class="badge bg-secondary font-monospace fs-6">{{ item.code }}</span></td>
+                <td><strong>{{ item.name }}</strong></td>
+                <td class="text-muted">{{ item.description or '—' }}</td>
+                <td class="text-end">
+                    {% if can_manage %}
+                    <a href="/work-types/{{ item.id }}/edit" class="btn btn-sm btn-outline-warning">✏ Изменить</a>
+                    <form action="/work-types/{{ item.id }}/delete" method="POST" class="d-inline" onsubmit="return confirm('Вы уверены?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">🗑 Удалить</button>
+                    </form>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="text-center py-5">
+    <h5 class="text-muted">Типов работ пока нет</h5>
+    <p class="text-muted small">Добавьте первый тип работ, нажав кнопку выше.</p>
+</div>
+{% endif %}
+{% endblock %}

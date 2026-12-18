@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Утилиты{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>🧰 Утилиты</h2>
+</div>
+
+{% if msg %}
+{% set alert_type = msg_type if msg_type in ['success', 'danger', 'warning', 'info'] else 'info' %}
+<div class="alert alert-{{ alert_type }} alert-dismissible fade show" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Импорт сметы из Excel</strong></div>
+            <div class="card-body">
+                <p class="mb-2 text-muted">
+                    Загрузите файл сметы, выгруженный из программы («Экспорт» в карточке сметы)
+                    или заполненный по её шаблону вручную. Смета создаётся как
+                    <span class="badge bg-secondary">Черновик</span> и доступна в разделе «Сметы».
+                </p>
+                <p class="small text-muted">
+                    Распознаются: шифр {{ '{{КОД}}/{{ШИФР}}' }} (заказчик, тип работ, номер),
+                    дата, объект и адрес, наименование работ, договор (строка в правом верхнем углу),
+                    строки позиций (начиная с «№ п/п» 1) и блок «ИТОГО».
+                    Заказчик, тип работ и договор при отсутствии в справочниках создаются автоматически.
+                </p>
+                <form method="post" action="/utilities/import-smeta" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <div class="mb-3">
+                        <label for="smeta-file" class="form-label">Файл сметы (.xlsx)</label>
+                        <input type="file" class="form-control" id="smeta-file" name="file"
+                               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                        <div class="form-text">Максимальный размер файла — {{ max_upload_mb }} МБ.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Импортировать</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Статистика</strong></div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    Смет в базе
+                    <span class="badge bg-primary rounded-pill">{{ stats.smetas }}</span>
+                </li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header"><strong>Как это работает</strong></div>
+            <div class="card-body small text-muted">
+                <ul class="mb-0 ps-3">
+                    <li>Позиции со строками каталога привязываются к тарифу по «№ каталога».</li>
+                    <li>Ручные позиции (код 530724) сохраняются как работы; строки с категорией — как материалы.</li>
+                    <li>Итоги пересчитываются автоматически; если блок «ИТОГО» из файла не совпал с расчётом — вы увидите предупреждение.</li>
+                    <li>Данные из файла не удаляют и не изменяют существующие сметы.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

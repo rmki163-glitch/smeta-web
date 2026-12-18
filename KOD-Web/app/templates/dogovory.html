@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Договоры{% endblock %}
+{% block content %}
+{% set role = request.state.user.role if request.state.user else 'engineer' %}
+{% set can_manage = role in ('manager', 'admin') %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Список договоров</h2>
+    {% if can_manage %}
+    <a href="/dogovory/create" class="btn btn-success">+ Добавить договор</a>
+    {% endif %}
+</div>
+
+<table class="table table-striped table-bordered">
+    <thead class="table-dark">
+        <tr>
+            <th>Номер</th>
+            <th>Подрядчик</th>
+            <th>Отделение</th>
+            <th>Email</th>
+            <th>Ставка НДС</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+        <tr>
+            <td>{{ item.number }}</td>
+            <td>{{ item.contractor_name }}</td>
+            <td>{{ item.contractor_branch }}</td>
+            <td>{{ item.contractor_email }}</td>
+            <td>{{ item.nds_rate.rate }}% ({{ item.nds_rate.description }})</td>
+            <td>
+                {% if can_manage %}
+                <div class="d-flex gap-2">
+                    <a href="/dogovory/{{ item.id }}/edit" class="btn btn-sm btn-primary">✏️ Изменить</a>
+                    <form method="post" action="/dogovory/{{ item.id }}/delete" style="display:inline" onsubmit="return confirm('Удалить этот договор? Это может повлиять на связанные сметы.');">
+                        <button type="submit" class="btn btn-sm btn-danger">🗑 Удалить</button>
+                    </form>
+                </div>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center">Нет данных. Добавьте первый договор.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

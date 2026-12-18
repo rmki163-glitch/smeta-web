@@ -1,0 +1,108 @@
+<!-- Модалка: Форма закупки (создание/редактирование) -->
+<div class="modal fade" id="purchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" id="purchaseForm">
+                <input type="hidden" id="purchaseIdField" name="purchase_id" value="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="purchaseModalTitle">Новая закупка</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Основные данные -->
+                    <h6 class="text-muted mb-2">Материал / Работа</h6>
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Наименование *</label>
+                            <input type="text" name="name" id="pName" class="form-control" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Тип</label>
+                            <select name="item_type" id="pType" class="form-select">
+                                <option value="material">Материал</option>
+                                <option value="work">Работа</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Ед. измерения</label>
+                            <input type="text" name="unit" id="pUnit" class="form-control" list="unitsList">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Количество *</label>
+                            <input type="text" name="quantity" id="pQuantity" class="form-control" value="1" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Цена закупки (без НДС) *</label>
+                            <input type="text" name="purchase_price" id="pPrice" class="form-control" value="0" required>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Поставщик -->
+                    <h6 class="text-muted mb-2">Поставщик</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Наименование</label>
+                            <input type="text" name="supplier_name" id="pSupplierName" class="form-control">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Отделение</label>
+                            <input type="text" name="supplier_branch" id="pSupplierBranch" class="form-control">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Номер договора</label>
+                            <input type="text" name="supplier_contract" id="pSupplierContract" class="form-control">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="supplier_email" id="pSupplierEmail" class="form-control">
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Документ -->
+                    <h6 class="text-muted mb-2">Документ покупки</h6>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Тип документа</label>
+                            <select name="document_type" id="pDocType" class="form-select">
+                                <option value="invoice">Счет</option>
+                                <option value="check">Чек</option>
+                                <option value="act">Акт</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Номер документа *</label>
+                            <input type="text" name="document_number" id="pDocNumber" class="form-control" required>
+                        </div>
+                        <div class="col-md-5 mb-3">
+                            <label class="form-label">Дата покупки *</label>
+                            <input type="date" name="purchase_date" id="pDate" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Источник -->
+                    <h6 class="text-muted mb-2">Источник</h6>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Закупка по другой смете (ID сметы)</label>
+                            <input type="text" name="source_smeta_id" id="pSourceSmeta" class="form-control" placeholder="Оставьте пустым, если по этой смете">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

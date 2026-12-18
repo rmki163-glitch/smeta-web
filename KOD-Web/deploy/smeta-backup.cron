@@ -1,0 +1,5 @@
+# Ночной бэкап БД смет: 03:10 каждый день, от root
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+10 3 * * * root /usr/local/sbin/smeta-backup.sh >> /var/log/smeta-backup.log 2>&1

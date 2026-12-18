@@ -1,0 +1,114 @@
+﻿On branch main
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached <file>..." to unstage)
+	new file:   .gitignore
+	new file:   KOD-Web/README-╤Г╤Б╤В╨░╨╜╨╛╨▓╨║╨░.md
+	new file:   KOD-Web/app/__init__.py
+	new file:   KOD-Web/app/access.py
+	new file:   KOD-Web/app/config.py
+	new file:   KOD-Web/app/db.py
+	new file:   KOD-Web/app/formatting.py
+	new file:   KOD-Web/app/main.py
+	new file:   KOD-Web/app/middleware.py
+	new file:   KOD-Web/app/models/__init__.py
+	new file:   KOD-Web/app/models/dogovor.py
+	new file:   KOD-Web/app/models/nds_rate.py
+	new file:   KOD-Web/app/models/responsible_person.py
+	new file:   KOD-Web/app/models/setting.py
+	new file:   KOD-Web/app/models/smeta.py
+	new file:   KOD-Web/app/models/smeta_approval.py
+	new file:   KOD-Web/app/models/smeta_cost.py
+	new file:   KOD-Web/app/models/smeta_item.py
+	new file:   KOD-Web/app/models/tarif.py
+	new file:   KOD-Web/app/models/tarif_version.py
+	new file:   KOD-Web/app/models/unit.py
+	new file:   KOD-Web/app/models/user.py
+	new file:   KOD-Web/app/models/user_store.py
+	new file:   KOD-Web/app/models/work_type.py
+	new file:   KOD-Web/app/models/zakazchik.py
+	new file:   KOD-Web/app/routes/__init__.py
+	new file:   KOD-Web/app/routes/auth.py
+	new file:   KOD-Web/app/routes/pages.py
+	new file:   KOD-Web/app/routes/store_access.py
+	new file:   KOD-Web/app/routes/users_admin.py
+	new file:   KOD-Web/app/routes/utilities_admin.py
+	new file:   KOD-Web/app/schema.py
+	new file:   KOD-Web/app/security.py
+	new file:   KOD-Web/app/services/__init__.py
+	new file:   KOD-Web/app/services/auth_service.py
+	new file:   KOD-Web/app/services/export_service.py
+	new file:   KOD-Web/app/services/settings_service.py
+	new file:   KOD-Web/app/services/smeta_approval_service.py
+	new file:   KOD-Web/app/services/smeta_cost_service.py
+	new file:   KOD-Web/app/services/smeta_import_service.py
+	new file:   KOD-Web/app/services/smeta_service.py
+	new file:   KOD-Web/app/services/store_access_service.py
+	new file:   KOD-Web/app/services/tarif_import.py
+	new file:   KOD-Web/app/services/tarif_service.py
+	new file:   KOD-Web/app/services/user_service.py
+	new file:   KOD-Web/app/templates/analytics.html
+	new file:   KOD-Web/app/templates/base.html
+	new file:   KOD-Web/app/templates/change_password.html
+	new file:   KOD-Web/app/templates/dogovor_form.html
+	new file:   KOD-Web/app/templates/dogovory.html
+	new file:   KOD-Web/app/templates/error.html
+	new file:   KOD-Web/app/templates/index.html
+	new file:   KOD-Web/app/templates/login.html
+	new file:   KOD-Web/app/templates/partials/purchase_form.html
+	new file:   KOD-Web/app/templates/partials/purchases_table.html
+	new file:   KOD-Web/app/templates/partials/tarif_search_results.html
+	new file:   KOD-Web/app/templates/partials/transfer_modal.html
+	new file:   KOD-Web/app/templates/smeta_create.html
+	new file:   KOD-Web/app/templates/smeta_item_edit.html
+	new file:   KOD-Web/app/templates/smeta_list.html
+	new file:   KOD-Web/app/templates/smeta_panes/approvals.html
+	new file:   KOD-Web/app/templates/smeta_panes/costs.html
+	new file:   KOD-Web/app/templates/smeta_panes/header.html
+	new file:   KOD-Web/app/templates/smeta_panes/items.html
+	new file:   KOD-Web/app/templates/smeta_panes/profit.html
+	new file:   KOD-Web/app/templates/smeta_view.html
+	new file:   KOD-Web/app/templates/store_access.html
+	new file:   KOD-Web/app/templates/tarif.html
+	new file:   KOD-Web/app/templates/tarif_bases.html
+	new file:   KOD-Web/app/templates/tarif_detail.html
+	new file:   KOD-Web/app/templates/tarif_import_contracts.html
+	new file:   KOD-Web/app/templates/user_form.html
+	new file:   KOD-Web/app/templates/users.html
+	new file:   KOD-Web/app/templates/utilities.html
+	new file:   KOD-Web/app/templates/utilities_import_confirm.html
+	new file:   KOD-Web/app/templates/work_type_form.html
+	new file:   KOD-Web/app/templates/work_types.html
+	new file:   KOD-Web/app/templates/zakazchik_form.html
+	new file:   KOD-Web/app/templates/zakazchiki.html
+	new file:   KOD-Web/deploy/install.sh
+	new file:   KOD-Web/deploy/nginx-smeta.conf
+	new file:   KOD-Web/deploy/smeta-backup.cron
+	new file:   KOD-Web/deploy/smeta-backup.sh
+	new file:   KOD-Web/deploy/smeta.env.example
+	new file:   KOD-Web/deploy/smeta.service
+	new file:   KOD-Web/requirements.txt
+	new file:   KOD-Web/run_app.py
+	new file:   KOD-Web/smeta_template.xlsx
+	new file:   KOD-Web/static/vendor/bootstrap-icons/bootstrap-icons.min.css
+	new file:   KOD-Web/static/vendor/bootstrap-icons/fonts/bootstrap-icons.woff
+	new file:   KOD-Web/static/vendor/bootstrap-icons/fonts/bootstrap-icons.woff2
+	new file:   KOD-Web/static/vendor/bootstrap/bootstrap.bundle.min.js
+	new file:   KOD-Web/static/vendor/bootstrap/bootstrap.min.css
+	new file:   KOD-Web/tarif_inj.xlsx
+	new file:   KOD-Web/tarif_smr.xlsx
+	new file:   build_assets/smeta_clean.db
+	new file:   build_assets/smeta_template.xlsx
+	new file:   build_assets/tarif_inj.xlsx
+	new file:   build_assets/tarif_smr.xlsx
+	new file:   ╨в╨Ч_╤А╨░╨╖╨▓╨╡╤А╤В╤Л╨▓╨░╨╜╨╕╨╡_╨╜╨░_╨▓╨╡╨▒-╤Б╨╡╤А╨▓╨╡╤А╨╡.docx
+	new file:   ╨в╨Ч_╤А╨░╨╖╨▓╨╡╤А╤В╤Л╨▓╨░╨╜╨╕╨╡_╨╜╨░_╨▓╨╡╨▒-╤Б╨╡╤А╨▓╨╡╤А╨╡.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	release.ps1
+	status.txt
+	╨а╨╡╨╗╨╕╨╖.bat
+

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Создание сметы{% endblock %}
+{% block content %}
+<h2 class="mb-4">Создание новой сметы</h2>
+
+<form method="post" action="/smeta/create">
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">Основные данные</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Заказчик *</label>
+                    <!-- Добавлены id и data-атрибуты для автозаполнения -->
+                    <select name="zakazchik_id" id="zakazchik_select" class="form-select" required>
+                        <option value="" data-name="" data-address="">-- Выберите заказчика --</option>
+                        {% for z in zakazchiki %}
+                        <option value="{{ z.id }}" data-name="{{ z.name }}" data-address="{{ z.address or '' }}">
+                            {{ z.code }} — {{ z.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Тип работ *</label>
+                    <select name="work_type_id" id="work_type_id" class="form-select" required>
+                        {% for wt in work_types %}
+                        <option value="{{ wt.id }}">{{ wt.code }} — {{ wt.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Подставится автоматически после выбора договора</div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Договор *</label>
+                    <select name="dogovor_id" id="dogovor_id" class="form-select" required>
+                        {% for d in dogovory %}
+                        <option value="{{ d.id }}">{{ d.number }} ({{ d.contractor_name }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Дата составления *</label>
+                    <input type="date" name="created_date" class="form-control" value="{{ today }}" required>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Наименование объекта *</label>
+                <input type="text" id="object_name_input" name="object_name" class="form-control" placeholder="Заполнится автоматически при выборе заказчика" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Адрес объекта *</label>
+                <input type="text" id="object_address_input" name="object_address" class="form-control" placeholder="Заполнится автоматически при выборе заказчика" required>
+            </div>
+            
+            <!-- НОВОЕ ПОЛЕ -->
+            <div class="mb-3">
+                <label class="form-label">Наименование работ *</label>
+                <input type="text" name="work_name" class="form-control" 
+                       placeholder="Например: Очистка подкровельного пространства от птичьих гнёзд" 
+                       required>
+                <div class="form-text">Это название будет отображаться в строке "Работы:" в шаблоне сметы</div>
+            </div>
+        </div>
+    </div>
+            <div class="mb-3">
+                <label class="form-label">Примечание</label>
+                <textarea name="note" class="form-control" rows="3">Срок поставки ХХ календарных дней.Смета действительна 14 календарных дней.</textarea>
+                <div class="form-text">Вы можете изменить текст примечания при необходимости.</div>
+            </div>    
+    <div class="alert alert-info">
+        <strong>ℹ️ Примечание:</strong> Номер сметы (например, СМ013/СМР001) будет присвоен автоматически после добавления первого согласования. Вы можете отредактировать название и адрес объекта вручную, если это необходимо.
+    </div>
+    
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-lg">Создать смету</button>
+        <a href="/smeta" class="btn btn-secondary btn-lg">Отмена</a>
+    </div>
+</form>
+
+<!-- Скрипт для автоматического заполнения полей -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const zakazchikSelect = document.getElementById('zakazchik_select');
+    const objectNameInput = document.getElementById('object_name_input');
+    const objectAddressInput = document.getElementById('object_address_input');
+
+    zakazchikSelect.addEventListener('change', function() {
+        // Получаем выбранный элемент <option>
+        const selectedOption = this.options[this.selectedIndex];
+        
+        // Читаем данные из data-атрибутов
+        const name = selectedOption.getAttribute('data-name');
+        const address = selectedOption.getAttribute('data-address');
+
+        // Заполняем поля, если данные есть
+        if (name) {
+            objectNameInput.value = name;
+        } else {
+            objectNameInput.value = '';
+        }
+
+        if (address) {
+            objectAddressInput.value = address;
+        } else {
+            objectAddressInput.value = '';
+        }
+    });
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dogovorSelect = document.getElementById('dogovor_id');
+    const workTypeSelect = document.getElementById('work_type_id');
+
+    if (dogovorSelect && workTypeSelect) {
+        dogovorSelect.addEventListener('change', function() {
+            const selectedText = this.options[this.selectedIndex].text;
+            workTypeSelect.value = ''; // Сброс
+
+            for (let i = 0; i < workTypeSelect.options.length; i++) {
+                const optionText = workTypeSelect.options[i].text;
+
+                // Если выбран договор ТОиР ИС 2023 -> ИНЖ
+                if (selectedText.includes('№ТОиР ИС 2023')) {
+                    if (optionText.includes('ИНЖ') || optionText.includes('Инженер')) {
+                        workTypeSelect.selectedIndex = i;
+                        break;
+                    }
+                }
+                // Для любых других договоров -> СМР
+                else {
+                    if (optionText.includes('СМР') || optionText.includes('Строит')) {
+                        workTypeSelect.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        });
+        // Срабатывание при открытии формы, если договор уже выбран
+        dogovorSelect.dispatchEvent(new Event('change'));
+    }
+});
+</script>
+{% endblock %}

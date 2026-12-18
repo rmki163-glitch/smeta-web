@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Управление расценками{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0">🗂 Управление расценками</h2>
+    <div class="text-muted">
+        Актуальных баз: <strong>{{ stats.active }}</strong> ·
+        в архиве: <strong>{{ stats.archived }}</strong> ·
+        позиций: <strong>{{ stats.positions }}</strong>
+    </div>
+</div>
+
+{% if msg %}
+{% set alert_type = msg_type if msg_type in ['success', 'danger', 'warning', 'info'] else 'info' %}
+<div class="alert alert-{{ alert_type }} alert-dismissible fade show" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+</div>
+{% endif %}
+
+<!-- ==================== ИМПОРТ НОВОЙ БАЗЫ ==================== -->
+<div class="card mb-3 border-secondary">
+    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+        <span>📥 Импорт новой базы расценок</span>
+        <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#importCollapse">
+            Показать / скрыть
+        </button>
+    </div>
+    <div class="collapse" id="importCollapse">
+        <div class="card-body">
+            <form method="post" action="/tarif/import" enctype="multipart/form-data">
+                <div class="row">
+                    <div class="col-lg-4 mb-3">
+                        <label class="form-label">Файл Excel (.xlsx)</label>
+                        <input type="file" name="file" class="form-control" accept=".xlsx" required>
+                        <div class="form-text">
+                            Заголовки таблицы должны совпадать с форматом выгрузки:
+                            № каталога и строки, Имя поставщика, № договора, Описание позиции,
+                            Цена (без НДС), Единица измерения и т.д.
+                        </div>
+                    </div>
+                    <div class="col-lg-3 mb-3">
+                        <label class="form-label">Ставка НДС по договору</label>
+                        <select name="nds_rate_id" class="form-select">
+                            {% for rate in nds_rates %}
+                            <option value="{{ rate.id }}">{{ rate.rate }}% ({{ rate.description }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-lg-5 mb-3">
+                        <label class="form-label">Заказчик баз расценок (общий для всех договоров файла)</label>
+                        <select name="zakazchik_id" class="form-select">
+                            <option value="0">— не указывать —</option>
+                            {% for z in zakazchiki %}
+                            <option value="{{ z.id }}">{{ z.code }}{% if z.store_code %} / {{ z.store_code }}{% endif %} — {{ z.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">
+                            Один заказчик на весь импорт. Если в файле несколько договоров,
+                            на следующем шаге вы сможете выбрать, расценки какого договора загрузить.
+                        </div>
+                    </div>
+                </div>
+
+                <fieldset class="border rounded p-3 mb-3">
+                    <legend class="float-none w-auto px-2 fs-6">➕ Новый заказчик (заполните, если его ещё нет)</legend>
+                    <div class="row g-2">
+                        <div class="col-md-2">
+                            <label class="form-label">Код *</label>
+                            <input type="text" name="new_zakazchik_code" class="form-control" maxlength="10" placeholder="013">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Код магазина</label>
+                            <input type="text" name="new_zakazchik_store_code" class="form-control" maxlength="10" placeholder="СМ">
+                            <div class="form-text">Префикс номера сметы</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Наименование</label>
+                            <input type="text" name="new_zakazchik_name" class="form-control" maxlength="255">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Адрес</label>
+                            <input type="text" name="new_zakazchik_address" class="form-control" maxlength="500">
+                        </div>
+                    </div>
+                    <div class="form-text mt-2">
+                        Если заказчик с таким кодом уже есть, будет использован существующий —
+                        к одному заказчику можно добавлять любое число договоров.
+                    </div>
+                </fieldset>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="skip_dogovor" id="skipDogovorCheck">
+                    <label class="form-check-label" for="skipDogovorCheck">
+                        Не создавать договоры автоматически (импортировать только позиции)
+                    </label>
+                </div>
+
+                <div class="alert alert-warning py-2 small mb-3">
+                    <b>Как это работает.</b> Один импорт — один договор: если в файле несколько
+                    договоров, программа предложит выбрать нужный. Если по выбранному договору уже
+                    есть актуальная база, она переводится в <b>архив</b>, а все сметы этого договора
+                    остаются, но становятся доступны <b>только для просмотра</b>
+                    (смену статуса может выполнять менеджер или администратор).
+                </div>
+
+                <button type="submit" class="btn btn-primary">📥 Импортировать базу расценок</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== СПИСОК БАЗ ==================== -->
+<div class="card mb-3">
+    <div class="card-header bg-light fw-bold">История баз расценок</div>
+    <div class="card-body">
+        {% if versions %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>№ договора</th>
+                        <th>Подрядчик</th>
+                        <th>Заказчик</th>
+                        <th class="text-center">Позиций</th>
+                        <th>НДС</th>
+                        <th>Импорт</th>
+                        <th>Статус</th>
+                        <th class="text-center">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in versions %}
+                    <tr>
+                        <td><strong>{{ v.contract_number or '—' }}</strong>
+                            {% if v.file_name %}<div class="small text-muted">{{ v.file_name }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {{ v.dogovor.contractor_name if v.dogovor and v.dogovor.contractor_name else '—' }}
+                            {% if v.dogovor and v.dogovor.contractor_branch %}
+                            <div class="small text-muted">{{ v.dogovor.contractor_branch }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ v.zakazchik.name if v.zakazchik else '—' }}
+                            {% if v.zakazchik %}
+                            <div class="small text-muted">
+                                код: {{ v.zakazchik.code }}
+                                {% if v.zakazchik.store_code %}· магазин: {{ v.zakazchik.store_code }}{% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">{{ v.positions_count or 0 }}</td>
+                        <td>{{ v.nds_rate.rate|format_nds if v.nds_rate else '—' }}</td>
+                        <td>
+                            {{ v.created_at.strftime('%d.%m.%Y %H:%M') if v.created_at else '—' }}
+                            {% if v.is_archived and v.archived_at %}
+                            <div class="small text-muted">архив: {{ v.archived_at.strftime('%d.%m.%Y %H:%M') }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if v.is_archived %}
+                            <span class="badge bg-secondary">Архив</span>
+                            {% else %}
+                            <span class="badge bg-success">Актуальна</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <form method="post" action="/tarif/bases/{{ v.id }}/delete" class="d-inline"
+                                  onsubmit="return confirm('Удалить базу расценок по договору «{{ v.contract_number or '—' }}»? Все её позиции будут удалены безвозвратно.');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить базу расценок">
+                                    Удалить базу
+                                </button>
+                            </form>
+                            {% if v.id in contract_delete_versions %}
+                            <form method="post" action="/tarif/contracts/delete" class="d-inline"
+                                  onsubmit="return confirm('Удалить договор «{{ v.contract_number or '—' }}» вместе со всеми базами расценок? Сметы по договору должны отсутствовать.');">
+                                <input type="hidden" name="version_id" value="{{ v.id }}">
+                                <button type="submit" class="btn btn-sm btn-danger" title="Удалить договор и все его базы">
+                                    Удалить договор
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Баз расценок ещё нет — импортируйте первую базу выше.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ==================== ОЧИСТКА ==================== -->
+<div class="card border-danger">
+    <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+        <span>🗑 Очистка базы расценок</span>
+        <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#clearCollapse">
+            Показать / скрыть
+        </button>
+    </div>
+    <div class="collapse" id="clearCollapse">
+        <div class="card-body">
+            <form method="post" action="/tarif/clear"
+                  onsubmit="return confirm('Удалить все позиции каталога и историю баз расценок?');">
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="delete_dogovory" id="deleteDogovoryCheck">
+                    <label class="form-check-label" for="deleteDogovoryCheck">
+                        Также удалить договоры, к которым не привязаны сметы
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-danger">🗑 Очистить базу расценок</button>
+            </form>
+            <div class="form-text mt-2">
+                Позиции смет не удаляются: у них сохраняются свои копии данных.
+                Внимание: после очистки при следующем запуске программы каталог будет автоматически
+                заполнен стандартным файлом из дистрибутива.
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

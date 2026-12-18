@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Каталог позиций (Тариф){% endblock %}
+{% block content %}
+{% set role = request.state.user.role if request.state.user else 'engineer' %}
+{% set is_admin = role == 'admin' %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>📦 Каталог позиций (Тариф)</h2>
+    <div class="text-muted">Всего позиций: <strong>{{ stats.tarif_count if stats else 'N/A' }}</strong></div>
+</div>
+
+<!-- УВЕДОМЛЕНИЯ -->
+{% if msg %}
+{% set alert_type = msg_type if msg_type in ['success', 'danger', 'warning', 'info'] else 'info' %}
+<div class="alert alert-{{ alert_type }} alert-dismissible fade show" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+</div>
+{% endif %}
+
+<!-- УПРАВЛЕНИЕ РАСЦЕНКАМИ (только администратор) -->
+{% if is_admin %}
+<div class="card mb-3 border-secondary">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="fw-bold">🗂 Управление расценками</div>
+            <div class="small text-muted">
+                Импорт нового прайса, новый договор и заказчик, архивирование старых баз.
+                Сметы по архивной базе остаются доступны только для просмотра.
+            </div>
+        </div>
+        <a href="/tarif/bases" class="btn btn-secondary">Открыть модуль</a>
+    </div>
+</div>
+{% endif %}
+
+<!-- ФИЛЬТРЫ -->
+<div class="card mb-3">
+    <div class="card-header bg-primary text-white">
+        🔍 Фильтры поиска
+        <button class="btn btn-sm btn-light float-end" type="button" data-bs-toggle="collapse" data-bs-target="#filterCollapse">
+            {{ "Скрыть" if has_filters else "Показать" }} фильтры
+        </button>
+    </div>
+    <div class="card-body collapse show" id="filterCollapse">
+        <form method="get" action="/tarif">
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Категория</label>
+                    <select name="category" class="form-select">
+                        <option value="">— любая —</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>
+                            {{ cat }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Описание каталога</label>
+                    <input type="text" name="catalog_description" class="form-control" 
+                           placeholder="Например: газон" value="{{ filters.catalog_description }}">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Описание позиции</label>
+                    <input type="text" name="description" class="form-control" 
+                           placeholder="Поиск по описанию" value="{{ filters.description or '' }}">
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Цена от</label>
+                    <input type="number" name="price_from" class="form-control" step="0.01" 
+                           placeholder="0.00" value="{{ filters.price_from }}">
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Цена до</label>
+                    <input type="number" name="price_to" class="form-control" step="0.01" 
+                           placeholder="999999.99" value="{{ filters.price_to }}">
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Единица измерения</label>
+                    <select name="unit" class="form-select">
+                        <option value="">— любая —</option>
+                        <option value="Штуки" {% if filters.unit == 'Штуки' %}selected{% endif %}>Штуки</option>
+                        <option value="м2" {% if filters.unit == 'м2' %}selected{% endif %}>м2</option>
+                        <option value="м" {% if filters.unit == 'м' %}selected{% endif %}>м</option>
+                        <option value="кг" {% if filters.unit == 'кг' %}selected{% endif %}>кг</option>
+                        <option value="час" {% if filters.unit == 'час' %}selected{% endif %}>час</option>
+                        <option value="комплект" {% if filters.unit == 'комплект' %}selected{% endif %}>комплект</option>
+                        <option value="услуга" {% if filters.unit == 'услуга' %}selected{% endif %}>услуга</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Ставка НДС</label>
+                    <select name="nds_rate" class="form-select">
+                        <option value="">— любая —</option>
+                        <option value="0" {% if filters.nds_rate == '0' %}selected{% endif %}>0% (Без НДС)</option>
+                        <option value="7" {% if filters.nds_rate == '7' %}selected{% endif %}>7%</option>
+                        <option value="20" {% if filters.nds_rate == '20' %}selected{% endif %}>20%</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">Строк на странице</label>
+                    <select name="limit" class="form-select">
+                        {% for lim in page_limits %}
+                        <option value="{{ lim }}" {% if page_limit == lim %}selected{% endif %}>{{ lim }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">🔍 Найти</button>
+                <a href="/tarif" class="btn btn-secondary">Сбросить фильтры</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- РЕЗУЛЬТАТЫ -->
+{% if items %}
+{% set first_on_page = (current_page - 1) * page_limit + 1 %}
+{% set last_on_page = first_on_page + items|length - 1 %}
+<div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+        Показано <strong>{{ first_on_page }}–{{ last_on_page }}</strong> из <strong>{{ total_count }}</strong>
+        {% if has_filters %}(применены фильтры){% endif %}
+    </span>
+    <form method="get" action="/tarif" class="d-flex align-items-center gap-2 mb-0">
+        {% for key in ['category', 'catalog_description', 'description', 'price_from', 'price_to', 'unit', 'nds_rate'] %}
+        {% if filters[key] %}<input type="hidden" name="{{ key }}" value="{{ filters[key] }}">{% endif %}
+        {% endfor %}
+        <label class="form-label mb-0 text-nowrap">Выводить строк:</label>
+        <select name="limit" class="form-select form-select-sm auto-submit">
+            {% for lim in page_limits %}
+            <option value="{{ lim }}" {% if page_limit == lim %}selected{% endif %}>{{ lim }}</option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-bordered table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>№ каталога</th>
+                <th>Категория</th>
+                <th>Описание позиции</th>
+                <th>Ед. изм.</th>
+                <th>Цена (без НДС)</th>
+                <th>НДС</th>
+                <th>Поставщик</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td><strong>{{ item.catalog_line }}</strong></td>
+                <td>{{ item.category }}</td>
+                <td>{{ (item.description or '')[:80] }}{% if (item.description or '')|length > 80 %}...{% endif %}</td>
+                <td>{{ item.unit }}</td>
+                <td><strong>{{ "{:,.2f}".format(item.price or 0) }}</strong> ₽</td>
+                <td>{{ item.nds_rate | format_nds }}</td>
+                <td>{{ (item.contractor_name or '')[:30] }}{% if (item.contractor_name or '')|length > 30 %}...{% endif %}</td>
+                <td>
+                    <a href="/tarif/{{ item.id }}" class="btn btn-sm btn-info" title="Подробнее">📋 Подробнее</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- НАВИГАЦИЯ ПО СТРАНИЦАМ -->
+{% if total_pages > 1 %}
+{% macro page_url(p) %}/tarif?page={{ p }}&limit={{ page_limit }}{% for key in ['category', 'catalog_description', 'description', 'price_from', 'price_to', 'unit', 'nds_rate'] %}{% if filters[key] %}&{{ key }}={{ filters[key] | urlencode }}{% endif %}{% endfor %}{% endmacro %}
+<nav class="d-flex justify-content-center align-items-center gap-2 my-3 flex-wrap" aria-label="Навигация по страницам">
+    {% if has_prev %}
+    <a href="{{ page_url(current_page - 1) }}" class="btn btn-sm btn-outline-primary">&#8592; Назад</a>
+    {% else %}
+    <span class="btn btn-sm btn-outline-secondary disabled">&#8592; Назад</span>
+    {% endif %}
+    <span class="text-nowrap">Страница <strong>{{ current_page }}</strong> из <strong>{{ total_pages }}</strong></span>
+    {% if has_next %}
+    <a href="{{ page_url(current_page + 1) }}" class="btn btn-sm btn-outline-primary">Вперёд &#8594;</a>
+    {% else %}
+    <span class="btn btn-sm btn-outline-secondary disabled">Вперёд &#8594;</span>
+    {% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="alert alert-warning">
+    {% if has_filters %}
+    <strong>Ничего не найдено</strong> по заданным фильтрам. Попробуйте изменить параметры поиска.
+    {% else %}
+    <strong>В тарифе нет позиций</strong>. Импортируйте расценки в разделе «Управление расценками».
+    {% endif %}
+</div>
+{% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("select.auto-submit").forEach(function (sel) {
+        sel.addEventListener("change", function () { sel.form.submit(); });
+    });
+});
+</script>
+
+{% endblock %}

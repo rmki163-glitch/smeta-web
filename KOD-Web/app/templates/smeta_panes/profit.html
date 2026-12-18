@@ -1,0 +1,60 @@
+<div class="pane-inner" id="profitPane" data-smeta-id="{{ smeta.id }}">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <small class="text-muted">
+            Формула: ((Итого без НДС − Безнал) × 0.83 − Нал) / Итого без НДС × 100
+        </small>
+        <button type="button" id="profitRecalcBtn" class="btn btn-sm btn-outline-primary" data-smeta-id="{{ smeta.id }}">
+            🔄 Пересчитать
+        </button>
+    </div>
+
+    <div class="row text-center g-3" id="profitCards">
+        <div class="col-md-3 col-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small text-uppercase fw-bold">🧾 Итого по смете</p>
+                    <h5 class="mb-0 profit-field" data-field="smeta_total_with_nds">{{ "{:,.2f}".format(profitability.smeta_total_with_nds) }} ₽</h5>
+                    <small class="text-muted">с НДС (выручка)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small text-uppercase fw-bold">📉 Общие расходы</p>
+                    <h5 class="text-danger mb-0 profit-field" data-field="total_expenses">{{ "{:,.2f}".format(profitability.total_expenses) }} ₽</h5>
+                    <small class="text-muted">
+                        Нал: {{ "{:,.2f}".format(profitability.cash_expenses) }} ₽ ·
+                        Безнал×0.83: {{ "{:,.2f}".format(profitability.non_cash_weighted) }} ₽
+                    </small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small text-uppercase fw-bold">📈 Чистая прибыль</p>
+                    <h5 class="profit-field mb-0" data-field="profit_amount">{{ "{:,.2f}".format(profitability.profit_amount) }} ₽</h5>
+                    <small class="text-muted">взвешенные расходы: {{ "{:,.2f}".format(profitability.weighted_cost) }} ₽</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card h-100 {% if profitability.profitability_percent >= 10 %}border-success{% elif profitability.profitability_percent >= 0 %}border-warning{% else %}border-danger{% endif %}">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small text-uppercase fw-bold">📊 Рентабельность</p>
+                    <h4 class="profit-field mb-0 {% if profitability.profitability_percent >= 10 %}text-success{% elif profitability.profitability_percent >= 0 %}text-warning{% else %}text-danger{% endif %}" data-field="profitability_percent">
+                        {{ profitability.profitability_percent }}%
+                    </h4>
+                    <small class="text-muted">норма ≥ 10%</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if profitability.profitability_percent < 10 and profitability.total_revenue > 0 %}
+    <div class="alert alert-warning mt-3 mb-0 py-2 small d-flex align-items-center gap-2 profit-warning">
+        <span>⚠️ <strong>Внимание!</strong> Рентабельность ниже нормативной (10%). Рекомендуется перепроверить безналичные платежи подрядчикам и сократить сопутствующие наличные расходы.</span>
+    </div>
+    {% endif %}
+</div>

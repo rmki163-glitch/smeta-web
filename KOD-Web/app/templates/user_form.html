@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Новый пользователь' if not user else 'Пользователь: ' ~ user.username }}{% endblock %}
+{% block content %}
+
+{% set is_self = user and user.id == actor.id %}
+{% set current_role = form.role if form is defined else (user.role if user else 'engineer') %}
+{% set current_username = form.username if form is defined else (user.username if user else '') %}
+{% set current_full_name = form.full_name if form is defined else (user.full_name if user else '') %}
+{% set current_email = form.email if form is defined else (user.email if user else '') %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>{{ '➕ Новый пользователь' if not user else '✏️ ' ~ user.username }}</h2>
+    <a href="/users" class="btn btn-outline-secondary">← К списку</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger py-2">{{ error }}</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" action="{{ '/users/create' if not user else '/users/' ~ user.id ~ '/edit' }}">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+
+                    <div class="mb-3">
+                        <label class="form-label">Логин *</label>
+                        <input type="text" name="username" class="form-control" value="{{ current_username or '' }}"
+                               minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]+" required
+                               {% if is_self %}readonly{% endif %}>
+                        <div class="form-text">Латиница, цифры, точка, дефис. Нельзя менять свой собственный логин.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">ФИО сотрудника *</label>
+                        <input type="text" name="full_name" class="form-control" value="{{ current_full_name or '' }}"
+                               maxlength="200" required>
+                        <div class="form-text">Используется в подписях документов.</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Роль *</label>
+                            <select name="role" class="form-select" {% if is_self %}disabled{% endif %}>
+                                {% for value, label in roles %}
+                                <option value="{{ value }}" {% if current_role == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if is_self %}
+                            <input type="hidden" name="role" value="{{ current_role }}">
+                            <div class="form-text">Свою роль менять нельзя.</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">E-mail</label>
+                            <input type="email" name="email" class="form-control" value="{{ current_email or '' }}">
+                        </div>
+                    </div>
+
+                    {% if user %}
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="isActiveCheck"
+                               value="1" {% if user.is_active %}checked{% endif %} {% if is_self %}disabled{% endif %}>
+                        <label class="form-check-label" for="isActiveCheck">Учётная запись активна</label>
+                    </div>
+                    {% if is_self %}<input type="hidden" name="is_active" value="1">{% endif %}
+                    {% else %}
+                    <div class="mb-3">
+                        <label class="form-label">Временный пароль</label>
+                        <div class="input-group">
+                            <input type="text" name="password" id="tempPassword" class="form-control"
+                                   minlength="8" autocomplete="new-password"
+                                   placeholder="Оставьте пустым — будет «логин12345»">
+                            <button class="btn btn-outline-secondary" type="button" onclick="generatePassword()">Сгенерировать</button>
+                        </div>
+                        <div class="form-text">
+                            Если оставить пустым, пароль будет «логин12345».
+                            Не менее 8 символов. Пользователь обязан сменить пароль при первом входе.
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <button type="submit" class="btn btn-primary">💾 Сохранить</button>
+                    <a href="/users" class="btn btn-outline-secondary">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% if user %}
+    <div class="col-lg-5">
+        <div class="card border-warning">
+            <div class="card-header bg-warning">🔑 Сброс пароля</div>
+            <div class="card-body">
+                <p class="small text-muted">
+                    Устанавливается временный пароль, все активные сессии пользователя завершаются.
+                    При входе система потребует сменить пароль.
+                </p>
+                <form method="post" action="/users/{{ user.id }}/reset-password">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <div class="input-group mb-2">
+                        <input type="text" name="password" id="resetPassword" class="form-control"
+                               minlength="8" required autocomplete="new-password" placeholder="Новый временный пароль">
+                        <button class="btn btn-outline-secondary" type="button" onclick="generatePassword('resetPassword')">Сгенерировать</button>
+                    </div>
+                    <button type="submit" class="btn btn-warning">Сбросить пароль</button>
+                </form>
+
+                <hr>
+                <dl class="row small mb-0">
+                    <dt class="col-6">Создан</dt>
+                    <dd class="col-6">{{ user.created_at.strftime('%d.%m.%Y %H:%M') if user.created_at else '—' }}</dd>
+                    <dt class="col-6">Последний вход</dt>
+                    <dd class="col-6">{{ user.last_login_at.strftime('%d.%m.%Y %H:%M') if user.last_login_at else '—' }}</dd>
+                    <dt class="col-6">Смет</dt>
+                    <dd class="col-6">{{ smeta_count or 0 }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function generatePassword(targetId) {
+    const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let value = '';
+    const buffer = new Uint32Array(12);
+    crypto.getRandomValues(buffer);
+    for (let i = 0; i < 12; i++) value += alphabet[buffer[i] % alphabet.length];
+    const input = document.getElementById(targetId || 'tempPassword');
+    if (input) { input.value = value; input.focus(); }
+}
+</script>
+
+{% endblock %}

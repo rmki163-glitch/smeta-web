@@ -1,0 +1,64 @@
+<!-- Модалка: Перенос закупки в смету -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="transferForm">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="bi bi-arrow-right-circle"></i> Перенос в смету</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-muted">Наименование</label>
+                        <div class="fw-bold" id="transferName"></div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-4">
+                            <label class="form-label text-muted">Цена закупки</label>
+                            <div id="transferPrice"></div>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label text-muted">Ед. изм.</label>
+                            <div id="transferUnit"></div>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label text-muted">Количество</label>
+                            <div id="transferQty"></div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="transferBasePrice" value="0">
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Наценка (%) *</label>
+                        <input type="text" name="markup_percent" id="transferMarkup"
+                               class="form-control form-control-lg" value="0"
+                               oninput="calcTransferPreview()" required>
+                        <div class="form-text">Введите процент наценки. Например: 39</div>
+                    </div>
+
+                    <div class="card bg-light p-3">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <span class="text-muted">Цена для клиента:</span>
+                            </div>
+                            <div class="col-auto">
+                                <span class="fs-4 fw-bold text-success" id="transferPreview">—</span>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            Формула: цена закупки × (1 + наценка / 100)
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle"></i> Подтвердить перенос
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

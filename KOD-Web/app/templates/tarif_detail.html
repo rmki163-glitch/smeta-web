@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Позиция тарифа: {{ item.catalog_line }}{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>📦 Детальная информация о позиции</h2>
+    <div>
+        <a href="/tarif" class="btn btn-secondary">← Назад к списку</a>
+    </div>
+</div>
+
+<!-- ОСНОВНАЯ ИНФОРМАЦИЯ -->
+<div class="card mb-3">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">№ каталога: {{ item.catalog_line }}</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="text-muted">Категория</h6>
+                <p class="lead">{{ item.category }}</p>
+            </div>
+            <div class="col-md-6">
+                <h6 class="text-muted">Описание каталога</h6>
+                <p class="lead">{{ item.catalog_description }}</p>
+            </div>
+        </div>
+        <hr>
+        <h6 class="text-muted">Описание позиции</h6>
+        <p class="fs-5">{{ item.description }}</p>
+    </div>
+</div>
+
+<!-- ЦЕНА И УСЛОВИЯ -->
+<div class="card mb-3">
+    <div class="card-header bg-success text-white">
+        <h5 class="mb-0">💰 Цена и условия</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <h6 class="text-muted">Цена без НДС</h6>
+                <p class="h3 text-success"><strong>{{ "{:,.2f}".format(item.price) }}</strong> ₽</p>
+            </div>
+            <div class="col-md-2">
+                <h6 class="text-muted">НДС</h6>
+                <p class="h5">{{ item.nds_rate }}%</p>
+            </div>
+            <div class="col-md-2">
+                <h6 class="text-muted">Ед. измерения</h6>
+                <p class="h5">{{ item.unit }}</p>
+            </div>
+            <div class="col-md-2">
+                <h6 class="text-muted">Валюта</h6>
+                <p class="h5">{{ item.currency or 'RUR' }}</p>
+            </div>
+            <div class="col-md-3">
+                <h6 class="text-muted">Срок поставки</h6>
+                <p class="h5">{{ item.delivery_days or '-' }} дн.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ПОСТАВЩИК -->
+<div class="card mb-3">
+    <div class="card-header bg-info text-white">
+        <h5 class="mb-0"> Информация о поставщике</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Наименование:</strong> {{ item.contractor_name }}</p>
+                <p><strong>Отделение:</strong> {{ item.contractor_branch or '-' }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>№ договора:</strong> {{ item.contract_number or '-' }}</p>
+                <p><strong>E-mail:</strong> <a href="mailto:{{ item.contractor_email }}">{{ item.contractor_email or '-' }}</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ -->
+<div class="card mb-3">
+    <div class="card-header bg-secondary text-white">
+        <h5 class="mb-0"> Дополнительная информация</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <p><strong>№ поставщика:</strong> {{ item.supplier_number or '-' }}</p>
+                <p><strong>№ каталога:</strong> {{ item.catalog_number or '-' }}</p>
+                <p><strong>Код LM:</strong> {{ item.lm_code or '-' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Артикул:</strong> {{ item.supplier_article or '-' }}</p>
+                <p><strong>Без артикула:</strong> {{ item.service_without_article or '-' }}</p>
+                <p><strong>Группа каталога:</strong> {{ item.catalog_group or '-' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Код ТНВЭД:</strong> {{ item.tnved_code or '-' }}</p>
+                <p><strong>ОКПД2:</strong> {{ item.okpd2 or '-' }}</p>
+                <p><strong>Страна:</strong> {{ item.country_origin or '-' }}</p>
+            </div>
+        </div>
+        {% if item.comment %}
+        <hr>
+        <div class="alert alert-light">
+            <strong>Комментарий:</strong><br>
+            {{ item.comment }}
+        </div>
+        {% endif %}
+        {% if item.traceability %}
+        <div class="alert alert-info">
+            <strong>Прослеживаемость:</strong> {{ item.traceability }}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- КНОПКИ ДЕЙСТВИЙ -->
+<div class="d-flex gap-2">
+    <a href="/tarif" class="btn btn-secondary">← К списку тарифа</a>
+</div>
+
+{% endblock %}

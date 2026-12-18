@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ "Редактировать" if work_type else "Создать" }} тип работ{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">{{ "Редактировать" if work_type else "Создать новый" }} тип работ</h4>
+            </div>
+            <div class="card-body">
+                {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+
+                <form method="post" action="{{ '/work-types/' ~ work_type.id ~ '/edit' if work_type else '/work-types/create' }}">
+                    <div class="mb-3">
+                        <label for="code" class="form-label">Код типа работ *</label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="code" 
+                               name="code" 
+                               value="{{ work_type.code if work_type else '' }}" 
+                               required 
+                               placeholder="Например: СМР, ЭОМ, ВиК"
+                               style="text-transform: uppercase;">
+                        <small class="text-muted">Этот код будет использоваться в номере сметы (например, СМР)</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Наименование *</label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="name" 
+                               name="name" 
+                               value="{{ work_type.name if work_type else '' }}" 
+                               required 
+                               placeholder="Например: Строительно-монтажные работы">
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Описание</label>
+                        <textarea class="form-control" 
+                                  id="description" 
+                                  name="description" 
+                                  rows="3">{{ work_type.description if work_type else '' }}</textarea>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <a href="/work-types" class="btn btn-secondary">← Отмена</a>
+                        <button type="submit" class="btn btn-primary">💾 Сохранить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

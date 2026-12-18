@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Редактирование позиции{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Редактирование позиции сметы</h2>
+    <a href="/smeta/{{ smeta.id }}" class="btn btn-secondary">← Назад к смете</a>
+</div>
+
+<div class="alert alert-info">
+    <strong>Смета:</strong> {{ smeta.full_number }}<br>
+    <strong>Объект:</strong> {{ smeta.object_name }}
+</div>
+
+<form method="post" action="/smeta/{{ smeta.id }}/edit-item/{{ item.id }}">
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">Данные позиции</div>
+        <div class="card-body">
+            
+            <!-- Информация о подрядчике (только для чтения) -->
+            {% if item.contractor_name %}
+            <div class="alert alert-secondary mb-3">
+                <strong>Поставщик:</strong> {{ item.contractor_name }}<br>
+                <strong>№ каталога:</strong> {{ item.catalog_line or '-' }}<br>
+                {% if item.is_from_tarif %}
+                <small class="text-muted">Эта позиция из тарифа. Данные поставщика нельзя изменить.</small>
+                {% else %}
+                <small class="text-muted">Эта позиция добавлена вручную.</small>
+                {% endif %}
+            </div>
+            {% endif %}
+            
+            <div class="mb-3">
+                <label class="form-label">Описание *</label>
+                <textarea name="description" class="form-control" rows="3" required>{{ item.description }}</textarea>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Цена (без НДС) *</label>
+                    <input type="number" name="price" class="form-control" step="0.01" value="{{ item.price }}" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Ед. изм. *</label>
+                    <select name="unit" class="form-select" required>
+                        {% for u in units %}
+                        <option value="{{ u.name }}" {% if u.name == item.unit %}selected{% endif %}>
+                            {{ u.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Количество *</label>
+                    <input type="number" name="quantity" class="form-control" step="0.001" value="{{ item.quantity }}" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Тип *</label>
+                    <select name="item_type" class="form-select" required>
+                        <option value="work" {% if item.item_type == 'work' %}selected{% endif %}>Работа</option>
+                        <option value="material" {% if item.item_type == 'material' %}selected{% endif %}>Материал</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Предпросмотр суммы -->
+            <div class="alert alert-success">
+                <strong>Всего без НДС:</strong> <span id="total-preview">{{ "{:,.2f}".format(item.total_without_nds) }}</span> ₽
+            </div>
+        </div>
+    </div>
+    
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-lg">💾 Сохранить изменения</button>
+        <a href="/smeta/{{ smeta.id }}" class="btn btn-secondary btn-lg">Отмена</a>
+    </div>
+</form>
+
+<script>
+// Автоматический пересчёт суммы при изменении цены или количества
+document.addEventListener('DOMContentLoaded', function() {
+    const priceInput = document.querySelector('input[name="price"]');
+    const quantityInput = document.querySelector('input[name="quantity"]');
+    const totalPreview = document.getElementById('total-preview');
+    
+    function updateTotal() {
+        const price = parseFloat(priceInput.value) || 0;
+        const quantity = parseFloat(quantityInput.value) || 0;
+        const total = price * quantity;
+        totalPreview.textContent = total.toLocaleString('ru-RU', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+    
+    priceInput.addEventListener('input', updateTotal);
+    quantityInput.addEventListener('input', updateTotal);
+});
+</script>
+
+{% endblock %}

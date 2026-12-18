@@ -1,0 +1,476 @@
+{% extends "base.html" %}
+{% block title %}Смета {{ smeta.full_number }}{% endblock %}
+{% block content %}
+
+<style>
+    /* ==================== ТАБОВАЯ АРХИТЕКТУРА: РАСПОЛОЖЕНИЕ ВКЛАДОК ==================== */
+    #tabsRoot { display: flex; flex-direction: column; gap: 0; }
+    #tabsRoot.pos-bottom { flex-direction: column-reverse; }
+    #tabsRoot.pos-left, #tabsRoot.pos-right { flex-direction: row; align-items: flex-start; }
+    #tabsRoot.pos-right { flex-direction: row-reverse; }
+    #tabsRoot .tabs-bar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+        padding: .5rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: .5rem;
+    }
+    #tabsRoot.pos-top .tabs-bar { margin-bottom: .75rem; }
+    #tabsRoot.pos-bottom .tabs-bar { margin-top: .75rem; }
+    #tabsRoot.pos-left .tabs-bar, #tabsRoot.pos-right .tabs-bar {
+        flex: 0 0 200px; flex-direction: column; align-items: stretch;
+    }
+    #tabsRoot .tabs-content-area { flex: 1 1 auto; min-width: 0; }
+    #tabsRoot.pos-left .nav, #tabsRoot.pos-right .nav { flex-direction: column; width: 100%; gap: .25rem; }
+    #tabsRoot.pos-left .nav .nav-link, #tabsRoot.pos-right .nav .nav-link { text-align: left; }
+    #tabsRoot .tabs-settings { margin-left: auto; }
+    #tabsRoot.pos-left .tabs-settings, #tabsRoot.pos-right .tabs-settings { margin-left: 0; }
+    #tabsRoot .tabs-content-area .tab-pane > div {
+        border: 1px solid #dee2e6; border-radius: .5rem; padding: 1rem; background: #fff;
+    }
+    /* Адаптивность: на мобильных вкладки всегда сверху (ТЗ 4.3) */
+    @media (max-width: 767.98px) {
+        #tabsRoot.pos-bottom, #tabsRoot.pos-left, #tabsRoot.pos-right { flex-direction: column; }
+        #tabsRoot .tabs-bar { flex-direction: column; align-items: stretch; }
+        #tabsRoot .nav { flex-direction: row !important; overflow-x: auto; flex-wrap: nowrap; }
+        #tabsRoot .nav .nav-link { white-space: nowrap; }
+        #tabsRoot .tabs-settings { margin-left: 0; flex-direction: row; }
+    }
+    .pane-busy { opacity: .55; pointer-events: none; }
+</style>
+
+<h2 id="smetaTitle" class="mb-3" data-full-number="{{ smeta.full_number }}">📋 Смета: {{ smeta.full_number }}</h2>
+
+<!-- ==================== КОНТЕЙНЕР СЛОЁВ ==================== -->
+<div id="tabsRoot"
+     class="pos-{{ tab_position }}"
+     data-smeta-id="{{ smeta.id }}"
+     data-profit-mode="{{ profit_display_mode }}">
+
+    <div class="tabs-bar">
+        <ul class="nav nav-pills" id="smetaTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-header" data-pane="header" type="button" role="tab">
+                    📄 Шапка сметы
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-items" data-pane="items" type="button" role="tab">
+                    🔨 Работы и материалы (<span id="tab-items-count">{{ smeta.items|length }}</span>)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-costs" data-pane="costs" type="button" role="tab">
+                    💰 Расходы (<span id="tab-costs-count">{{ costs|length }}</span>)
+                </button>
+            </li>
+            {% if can_view_profit %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-profit" data-pane="profit" type="button" role="tab" id="profitTabBtn">
+                    📊 Рентабельность
+                </button>
+            </li>
+            {% endif %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-approvals" data-pane="approvals" type="button" role="tab">
+                    📋 Согласования (<span id="tab-approvals-count">{{ approvals|length }}</span>)
+                </button>
+            </li>
+        </ul>
+        <div class="tabs-settings d-flex gap-2 align-items-center">
+            <label class="small text-muted mb-0">Вкладки:</label>
+            <select id="tabPositionSelect" class="form-select form-select-sm" style="width: auto;">
+                <option value="top" {% if tab_position == 'top' %}selected{% endif %}>Сверху</option>
+                <option value="bottom" {% if tab_position == 'bottom' %}selected{% endif %}>Снизу</option>
+                <option value="left" {% if tab_position == 'left' %}selected{% endif %}>Слева</option>
+                <option value="right" {% if tab_position == 'right' %}selected{% endif %}>Справа</option>
+            </select>
+            {% if can_view_profit %}
+            <label class="small text-muted mb-0">Рентабельность:</label>
+            <select id="profitModeSelect" class="form-select form-select-sm" style="width: auto;">
+                <option value="embedded" {% if profit_display_mode == 'embedded' %}selected{% endif %}>В слое</option>
+                <option value="modal" {% if profit_display_mode == 'modal' %}selected{% endif %}>В окне</option>
+            </select>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="tabs-content-area">
+        <div class="tab-content" id="smetaTabsContent">
+            <div class="tab-pane fade show active" id="pane-header" role="tabpanel">
+                <div id="pane-header-content">{% include 'smeta_panes/header.html' %}</div>
+            </div>
+            <div class="tab-pane fade" id="pane-items" role="tabpanel">
+                <div id="pane-items-content">{% include 'smeta_panes/items.html' %}</div>
+            </div>
+            <div class="tab-pane fade" id="pane-costs" role="tabpanel">
+                <div id="pane-costs-content">{% include 'smeta_panes/costs.html' %}</div>
+            </div>
+            {% if can_view_profit and profit_display_mode == 'embedded' %}
+            <div class="tab-pane fade" id="pane-profit" role="tabpanel">
+                <div id="pane-profit-content">{% include 'smeta_panes/profit.html' %}</div>
+            </div>
+            {% endif %}
+            <div class="tab-pane fade" id="pane-approvals" role="tabpanel">
+                <div id="pane-approvals-content">{% include 'smeta_panes/approvals.html' %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if can_view_profit and profit_display_mode == 'modal' %}
+<!-- ==================== ВАРИАНТ B: РЕНТАБЕЛЬНОСТЬ В МОДАЛЬНОМ ОКНЕ ==================== -->
+<div class="modal fade" id="profitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📊 Рентабельность — {{ smeta.full_number }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body" id="pane-profit-content">
+                {% include 'smeta_panes/profit.html' %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+/* ============================================================
+   ТАБОВАЯ АРХИТЕКТУРА СМЕТЫ: переключение слоёв без перезагрузки,
+   позиция вкладок, localStorage, AJAX-сохранение (ТЗ от 13.09.2026)
+   ============================================================ */
+(function () {
+    const root = document.getElementById('tabsRoot');
+    if (!root) return;
+    const SMETA_ID = root.dataset.smetaId;
+    const LS_KEY = 'smetaActiveTab_' + SMETA_ID;
+
+    const fmt = n => Number(n || 0).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    /* ---------- AJAX-помощники ---------- */
+    async function api(method, url, data) {
+        const resp = await fetch(url, {
+            method: method,
+            headers: {'Content-Type': 'application/json'},
+            body: data === undefined ? undefined : JSON.stringify(data)
+        });
+        try { return await resp.json(); } catch (e) { return {ok: false, error: 'Некорректный ответ сервера'}; }
+    }
+
+    async function submitFormViaFetch(form, submitter) {
+        const resp = await fetch(form.action, {method: form.method, body: new FormData(form, submitter)});
+        return resp.ok;
+    }
+
+    function refreshPane(pane) {
+        const target = document.getElementById('pane-' + pane + '-content');
+        if (!target) return Promise.resolve();
+        target.classList.add('pane-busy');
+        return fetch('/smeta/' + SMETA_ID + '/pane/' + pane)
+            .then(r => r.ok ? r.text() : Promise.reject('Ошибка загрузки слоя'))
+            .then(html => {
+                target.innerHTML = html;
+                updateCounters(pane);
+                const header = target.querySelector('.pane-inner[data-full-number]');
+                if (header) {
+                    const num = header.dataset.fullNumber;
+                    const title = document.getElementById('smetaTitle');
+                    if (title && num) {
+                        title.dataset.fullNumber = num;
+                        title.textContent = '📋 Смета: ' + num;
+                        document.title = 'Смета ' + num;
+                    }
+                }
+            })
+            .catch(err => console.error(err))
+            .finally(() => target.classList.remove('pane-busy'));
+    }
+
+    function updateCounters(pane) {
+        const target = document.getElementById('pane-' + pane + '-content');
+        if (!target) return;
+        const set = (spanId, value) => {
+            const el = document.getElementById(spanId);
+            if (el && value !== null) el.textContent = value;
+        };
+        if (pane === 'items') set('tab-items-count', target.querySelector('.items-count')?.textContent ?? null);
+        if (pane === 'costs') set('tab-costs-count', target.querySelector('.costs-count')?.textContent ?? null);
+        if (pane === 'approvals') {
+            const m = target.querySelector('.card-header')?.textContent.match(/(\d+)\s*\/\s*5/);
+            set('tab-approvals-count', m ? m[1] : null);
+        }
+    }
+
+    function updateTotals(totals) {
+        if (!totals) return;
+        const map = {
+            'totals-material': totals.total_material,
+            'totals-work': totals.total_work,
+            'totals-wonds': totals.total_without_nds,
+            'totals-nds': totals.nds_amount,
+            'totals-wnds': totals.total_with_nds,
+        };
+        for (const [id, value] of Object.entries(map)) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = fmt(value) + ' ₽';
+        }
+        const coefInput = document.getElementById('globalCoefficient');
+        if (coefInput && totals.material_coefficient) coefInput.value = Number(totals.material_coefficient).toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+    }
+
+    /* ---------- Переключение вкладок: localStorage + URL hash ---------- */
+    const tabButtons = document.querySelectorAll('#smetaTabs [data-pane]');
+
+    function activatePane(pane, force) {
+        if (root.dataset.profitMode === 'modal' && pane === 'profit' && !force) {
+            const modalEl = document.getElementById('profitModal');
+            if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            return;
+        }
+        const btn = document.querySelector('#smetaTabs [data-pane="' + pane + '"]');
+        if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+    }
+
+    tabButtons.forEach(btn => {
+        btn.addEventListener('shown.bs.tab', () => {
+            const pane = btn.dataset.pane;
+            localStorage.setItem(LS_KEY, pane);
+            history.replaceState(null, '', '#' + pane);
+        });
+        /* Вариант B: слой «Рентабельность» открывается в модальном окне */
+        if (btn.dataset.pane === 'profit') {
+            btn.addEventListener('click', e => {
+                if (root.dataset.profitMode === 'modal') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const modalEl = document.getElementById('profitModal');
+                    if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                }
+            });
+        }
+    });
+
+    /* Восстановление последней вкладки: hash → localStorage → «Шапка».
+       Вызываем после полной загрузки страницы — к этому моменту загружен
+       bootstrap.bundle.min.js (он подключён в конце body). */
+    const initialPane = (location.hash || '').replace('#', '') || localStorage.getItem(LS_KEY) || 'header';
+    if (initialPane !== 'header') {
+        const restoreTab = () => {
+            try { activatePane(initialPane, true); } catch (e) { console.error('Не удалось восстановить вкладку', e); }
+        };
+        if (document.readyState === 'complete') restoreTab();
+        else window.addEventListener('load', restoreTab);
+    }
+
+    /* ---------- Позиция вкладок и вариант рентабельности (настройки) ---------- */
+    function applyTabPosition(pos) {
+        root.classList.remove('pos-top', 'pos-bottom', 'pos-left', 'pos-right');
+        root.classList.add('pos-' + pos);
+    }
+
+    document.getElementById('tabPositionSelect').addEventListener('change', async function () {
+        const result = await api('POST', '/settings/ui', {key: 'default_tab_position', value: this.value});
+        if (result.ok) applyTabPosition(this.value); else alert(result.error || 'Не удалось сохранить настройку');
+    });
+
+    document.getElementById('profitModeSelect')?.addEventListener('change', async function () {
+        const result = await api('POST', '/settings/ui', {key: 'profit_display_mode', value: this.value});
+        if (result.ok) location.reload();
+        else alert(result.error || 'Не удалось сохранить настройку');
+    });
+
+    /* ---------- Формы, сохраняемые через AJAX без перезагрузки страницы ---------- */
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('form[data-ajax-pane]');
+        if (!form || !root.contains(form)) return;
+        e.preventDefault();
+        form.classList.add('pane-busy');
+        try {
+            const ok = await submitFormViaFetch(form, e.submitter);
+            if (ok) {
+                await refreshPane(form.dataset.ajaxPane);
+                /* Материалы синхронизируются между слоями «Работы» и «Расходы» */
+                if (form.dataset.ajaxPane === 'items') {
+                    await refreshPane('costs');
+                } else if (form.dataset.ajaxPane === 'costs') {
+                    await refreshPane('items');
+                }
+                refreshPane('profit');
+            } else {
+                alert('Не удалось сохранить. Проверьте данные.');
+            }
+        } finally {
+            form.classList.remove('pane-busy');
+        }
+    });
+
+    /* ---------- Слой «Шапка»: быстрое сохранение даты составления и примечания ---------- */
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('#headerQuickSave');
+        if (!btn || !root.contains(btn)) return;
+        const dateVal = document.getElementById('headerDateInput')?.value || '';
+        const noteVal = document.getElementById('headerNoteInput')?.value ?? '';
+        const payload = { note: noteVal };
+        if (dateVal) payload.created_at = dateVal;
+        btn.disabled = true;
+        const result = await api('PATCH', '/smeta/' + SMETA_ID + '/header', payload);
+        btn.disabled = false;
+        if (result.ok) {
+            await refreshPane('header');
+        } else {
+            alert(result.error || 'Ошибка сохранения');
+        }
+    });
+
+    /* ---------- Слой «Шапка»: режим просмотра/редактирования ---------- */
+    document.addEventListener('click', function (e) {
+        const view = document.getElementById('headerView');
+        const edit = document.getElementById('headerEdit');
+        if (!view || !edit || !root.contains(view)) return;
+        if (e.target.closest('#headerEditToggle')) {
+            view.classList.add('d-none');
+            edit.classList.remove('d-none');
+        }
+        if (e.target.closest('#headerEditCancel')) {
+            edit.classList.add('d-none');
+            view.classList.remove('d-none');
+        }
+    });
+
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('#headerEditForm');
+        if (!form || !root.contains(form)) return;
+        e.preventDefault();
+        const payload = {};
+        new FormData(form).forEach((value, key) => { payload[key] = value; });
+        const result = await api('PATCH', '/smeta/' + SMETA_ID + '/header', payload);
+        if (result.ok) {
+            const title = document.getElementById('smetaTitle');
+            title.dataset.fullNumber = result.full_number;
+            title.textContent = '📋 Смета: ' + result.full_number;
+            document.title = 'Смета ' + result.full_number;
+            await refreshPane('header');
+        } else {
+            alert(result.error || 'Ошибка сохранения шапки');
+        }
+    });
+
+    /* ---------- Слой «Работы и материалы»: инлайн-редактирование позиций ---------- */
+    document.addEventListener('change', async function (e) {
+        const input = e.target.closest('.item-field');
+        if (!input || !root.contains(input)) return;
+        const row = input.closest('tr[data-item-id]');
+        if (!row) return;
+        const field = input.dataset.field;
+        let value = input.value;
+        if (['quantity', 'price'].includes(field)) value = parseFloat(value) || 0;
+        const result = await api('PATCH', '/smeta/' + SMETA_ID + '/items/' + row.dataset.itemId, {[field]: value});
+        if (result.ok) {
+            row.querySelector('.item-total').textContent = fmt(result.item.total_without_nds);
+            updateTotals(result.totals);
+            await refreshPane('costs');
+            refreshPane('profit');
+        } else {
+            alert(result.error || 'Ошибка сохранения позиции');
+            refreshPane('items');
+        }
+    });
+
+    /* ---------- Слой «Работы и материалы»: поиск по тарифу (AJAX + кэш на сервере) ---------- */
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('#tarifSearchForm');
+        if (!form || !root.contains(form)) return;
+        e.preventDefault();
+        const params = new URLSearchParams(new FormData(form)).toString();
+        const box = document.getElementById('tarifResults');
+        box.innerHTML = '<div class="text-muted">Поиск…</div>';
+        try {
+            const resp = await fetch('/smeta/' + SMETA_ID + '/search-tarif?' + params);
+            box.innerHTML = await resp.text();
+        } catch (err) {
+            box.innerHTML = '<div class="alert alert-danger">Ошибка поиска</div>';
+        }
+    });
+
+    /* ---------- Слой «Работы и материалы»: добавление работы из тарифа (AJAX) ---------- */
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('.tarif-add-btn');
+        if (!btn || !root.contains(btn)) return;
+        const tarifId = btn.dataset.tarifId;
+        const qty = document.querySelector('.tarif-qty[data-tarif-id="' + tarifId + '"]')?.value || 1;
+        /* Из тарифа в общую смету добавляются только работы.
+           Материалы вносятся во вкладке «Расходы» и попадают в смету с коэффициентом. */
+        btn.disabled = true;
+        const result = await api('POST', '/smeta/' + SMETA_ID + '/items/from-tarif', {
+            tarif_item_id: parseInt(tarifId, 10), quantity: parseFloat(qty), item_type: 'work'
+        });
+        if (result.ok) {
+            updateTotals(result.totals);
+            await refreshPane('items');
+            await refreshPane('costs');
+            refreshPane('profit');
+        } else {
+            alert(result.error || 'Не удалось добавить позицию');
+            btn.disabled = false;
+        }
+    });
+
+    /* Ссылка «в расходах» у материала — переход на вкладку «Расходы» */
+    document.addEventListener('click', function (e) {
+        const link = e.target.closest('[data-goto-pane]');
+        if (!link || !root.contains(link)) return;
+        e.preventDefault();
+        activatePane(link.dataset.gotoPane, true);
+    });
+
+    /* ---------- Слой «Расходы»: инлайн-редактирование (включая коэффициент) ---------- */
+    document.addEventListener('change', async function (e) {
+        const input = e.target.closest('.cost-field');
+        if (!input || !root.contains(input)) return;
+        const row = input.closest('tr[data-cost-id]');
+        if (!row) return;
+        const field = input.dataset.field;
+        let value = input.value;
+        if (['quantity', 'base_price', 'coefficient', 'amount'].includes(field)) value = parseFloat(value) || 0;
+        const result = await api('PATCH', '/smeta/' + SMETA_ID + '/costs/' + row.dataset.costId, {[field]: value});
+        if (result.ok) {
+            updateTotals(result.totals);
+            await refreshPane('costs');
+            await refreshPane('items');
+            refreshPane('profit');
+        } else {
+            alert(result.error || 'Ошибка сохранения расхода');
+            refreshPane('costs');
+        }
+    });
+
+    /* ---------- Слой «Расходы»: применить коэффициент ко всем материалам ---------- */
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('#applyCoefficientBtn');
+        if (!btn || !root.contains(btn)) return;
+        const coefInput = document.getElementById('globalCoefficient');
+        const coef = parseFloat(coefInput.value) || 1.6;
+        if (coef < 1 || coef > 5) { alert('Коэффициент должен быть в диапазоне 1.00–5.00'); return; }
+        btn.disabled = true;
+        const result = await api('POST', '/smeta/' + SMETA_ID + '/costs/recalculate', {coefficient: coef, apply_all: true});
+        btn.disabled = false;
+        if (result.ok) {
+            updateTotals(result.totals);
+            await refreshPane('costs');
+            await refreshPane('items');
+            refreshPane('profit');
+        } else {
+            alert(result.error || 'Ошибка пересчёта');
+        }
+    });
+
+    /* ---------- Слой «Рентабельность»: кнопка «Пересчитать» ---------- */
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('#profitRecalcBtn');
+        if (!btn || !root.contains(btn)) return;
+        const result = await api('GET', '/smeta/' + SMETA_ID + '/profit');
+        if (!result.ok) { alert(result.error || 'Ошибка пересчёта'); return; }
+        await refreshPane('profit');
+    });
+})();
+</script>
+
+{% endblock %}

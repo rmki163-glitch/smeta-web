@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход — Система учёта смет</title>
+    <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container" style="max-width: 440px; margin-top: 8vh;">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h4 class="mb-1">📊 Система учёта смет</h4>
+                <p class="text-muted mb-4">Вход в программу</p>
+
+                {% if error %}
+                <div class="alert alert-danger py-2">{{ error }}</div>
+                {% endif %}
+
+                <form method="post" action="/login">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <input type="hidden" name="next" value="{{ next or '' }}">
+                    <div class="mb-3">
+                        <label class="form-label" for="username">Логин</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                               value="{{ username or '' }}" autocomplete="username" autofocus required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="password">Пароль</label>
+                        <input type="password" class="form-control" id="password" name="password"
+                               autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Войти</button>
+                </form>
+            </div>
+        </div>
+        <p class="text-center text-muted small mt-3">
+            Регистрация отсутствует. Учётные записи создаёт администратор.
+        </p>
+    </div>
+</body>
+</html>

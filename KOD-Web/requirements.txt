@@ -1,0 +1,9 @@
+# Серверные зависимости «Системы учёта смет» (вариант A: SQLite)
+# Python 3.14 (проверено на 3.14.8); на 3.12/3.13 работоспособно, но не проверено.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlalchemy>=2.0
+openpyxl>=3.1
+jinja2>=3.1
+python-multipart>=0.0.9
+argon2-cffi>=23.1

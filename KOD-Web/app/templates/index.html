@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Главная - Система учёта смет{% endblock %}
+{% block content %}
+<h1 class="mb-4">Добро пожаловать в систему учёта смет!</h1>
+
+<div class="row">
+    <div class="col-md-3">
+        <a href="/zakazchiki" class="text-decoration-none">
+            <div class="card card-stat text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Заказчики</h5>
+                    <p class="card-text display-6">{{ stats.zakazchiki_count }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="/dogovory" class="text-decoration-none">
+            <div class="card card-stat text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Договоры</h5>
+                    <p class="card-text display-6">{{ stats.dogovory_count }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="/tarif" class="text-decoration-none">
+            <div class="card card-stat text-white bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Позиций в тарифе</h5>
+                    <p class="card-text display-6">{{ stats.tarif_count }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="/smeta" class="text-decoration-none">
+            <div class="card card-stat text-white bg-warning mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Сметы</h5>
+                    <p class="card-text display-6">{{ stats.smeta_count }}</p>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="mt-4">
+    <a href="/smeta/create" class="btn btn-success btn-lg">+ Создать новую смету</a>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th style="width:40px">№</th>
+                    <th>Наименование</th>
+                    <th>Тип</th>
+                    <th>Поставщик</th>
+                    <th>Документ</th>
+                    <th style="width:110px">Цена закуп.</th>
+                    <th style="width:70px">Кол-во</th>
+                    <th style="width:120px">Сумма</th>
+                    <th>Источник</th>
+                    <th>Статус</th>
+                    {% if can_edit %}<th style="width:160px"></th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for p in purchases %}
+            <tr class="{{ 'table-success bg-opacity-10' if p.smeta_item_id else '' }}">
+                <td>{{ loop.index }}</td>
+                <td>
+                    <strong>{{ p.name }}</strong>
+                    {% if p.unit %}<br><small class="text-muted">{{ p.unit }}</small>{% endif %}
+                </td>
+                <td>
+                    <span class="badge bg-{{ 'primary' if p.item_type == 'material' else 'warning' }}">
+                        {{ 'Мат.' if p.item_type == 'material' else 'Раб.' }}
+                    </span>
+                </td>
+                <td>
+                    {% if p.supplier_name %}
+                        {{ p.supplier_name }}
+                        {% if p.supplier_branch %}<br><small class="text-muted">{{ p.supplier_branch }}</small>{% endif %}
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.document_number %}
+                        {{ doc_type_labels.get(p.document_type, p.document_type) }} №{{ p.document_number }}
+                        {% if p.purchase_date %}<br><small class="text-muted">{{ p.purchase_date.strftime("%d.%m.%Y") }}</small>{% endif %}
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">{{ "%.2f"|format(p.purchase_price or 0) }}</td>
+                <td>{{ p.quantity }}</td>
+                <td class="text-end fw-bold">{{ "%.2f"|format(p.total_purchase or 0) }} ₽</td>
+                <td>
+                    {% if p.source_smeta_id %}
+                        <a href="/smeta/{{ p.source_smeta_id }}" class="text-decoration-none">
+                            <i class="bi bi-link-45deg"></i> См. #{{ p.source_smeta_id }}
+                        </a>
+                    {% else %}
+                        <span class="text-muted">Эта смета</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.smeta_item_id %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> Перенесено</span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark">Не перенесено</span>
+                    {% endif %}
+                </td>
+                {% if can_edit %}
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-secondary" title="Редактировать"
+                            onclick='openEditPurchase(
+                                {{ p.id }},
+                                {{ p.name|tojson }},
+                                {{ p.item_type|tojson }},
+                                {{ (p.unit or "")|tojson }},
+                                {{ p.quantity }},
+                                {{ (p.supplier_name or "")|tojson }},
+                                {{ (p.supplier_branch or "")|tojson }},
+                                {{ (p.supplier_contract or "")|tojson }},
+                                {{ (p.supplier_email or "")|tojson }},
+                                {{ p.document_type|tojson }},
+                                {{ (p.document_number or "")|tojson }},
+                                {{ (p.purchase_date.isoformat() if p.purchase_date else "")|tojson }},
+                                {{ p.purchase_price }},
+                                {{ p.source_smeta_id or "" }}
+                            )'>
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        {% if not p.smeta_item_id %}
+                        <button class="btn btn-outline-success" title="Перенести в смету"
+                            onclick='openTransferModal(
+                                {{ p.id }},
+                                {{ p.name|tojson }},
+                                {{ p.purchase_price }},
+                                {{ (p.unit or "")|tojson }},
+                                {{ p.quantity }}
+                            )'>
+                            <i class="bi bi-arrow-right-circle"></i>
+                        </button>
+                        {% endif %}
+                        <button class="btn btn-outline-danger" title="Удалить"
+                            onclick="confirmDeletePurchase({{ p.id }}, {{ 'true' if p.smeta_item_id else 'false' }})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+            {% if not purchases %}
+            <tr>
+                <td colspan="{% if can_edit %}11{% else %}10{% endif %}" class="text-center text-muted py-4">
+                    Закупок пока нет. Нажмите «Добавить закупку».
+                </td>
+            </tr>
+            {% endif %}
+            </tbody>
+            {% if purchases %}
+            <tfoot>
+                <tr class="table-light fw-bold">
+                    <td colspan="7" class="text-end">Итого закупок:</td>
+                    <td class="text-end">{{ "%.2f"|format(purchase_stats.total_sum) }} ₽</td>
+                    <td colspan="{% if can_edit %}3{% else %}2{% endif %}"></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+        </div>
+    </div>
+</div>

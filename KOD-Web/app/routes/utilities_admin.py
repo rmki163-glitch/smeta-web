@@ -24,12 +24,20 @@ from app.access import require_admin
 from app.config import DATA_DIR, MAX_UPLOAD_MB, templates
 from app.db import get_db
 from app.models import Dogovor, Smeta, User
+from app.services import settings_service
 from app.services import smeta_import_service as svc
 from app.services.smeta_import_service import import_smeta, parse_smeta_file
 
 router = APIRouter()
 
 _IMPORT_TMP = Path(DATA_DIR) / "import_tmp"
+
+# Реквизиты фирмы (п.5 ТЗ): ключи настроек и человекочитаемые подписи
+COMPANY_FIELDS = [
+    ("company_name", "Наименование фирмы"),
+    ("company_branch", "Отделение (ИНН/КПП)"),
+    ("company_email", "E-mail фирмы"),
+]
 
 
 def _redirect(msg: str, msg_type: str = "success") -> RedirectResponse:
@@ -80,6 +88,7 @@ async def utilities_page(
     stats = {
         "smetas": db.query(Smeta).count(),
     }
+    company = {key: settings_service.get_setting(db, key, "") for key, _ in COMPANY_FIELDS}
     return templates.TemplateResponse(
         request,
         "utilities.html",
@@ -89,7 +98,29 @@ async def utilities_page(
             "max_upload_mb": MAX_UPLOAD_MB,
             "stats": stats,
             "actor": actor,
+            "company": company,
+            "company_fields": COMPANY_FIELDS,
         },
+    )
+
+
+@router.post("/utilities/company")
+async def utilities_company_save(
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Сохранение реквизитов фирмы (п.5 ТЗ)."""
+    form = await request.form()
+    saved = []
+    for key, _label in COMPANY_FIELDS:
+        value = str(form.get(key, "") or "").strip()
+        settings_service.set_setting(db, key, value)
+        saved.append(value)
+    from urllib.parse import quote
+    return RedirectResponse(
+        f"/utilities?msg={quote('Реквизиты фирмы сохранены')}&msg_type=success",
+        status_code=303,
     )
 
 

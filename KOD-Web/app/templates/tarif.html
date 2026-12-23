@@ -46,8 +46,20 @@
         <form method="get" action="/tarif">
             <div class="row">
                 <div class="col-md-4 mb-2">
-                    <label class="form-label">Категория</label>
-                    <select name="category" class="form-select">
+                    <label class="form-label">1. № договора</label>
+                    <select name="contract_number" id="contractFilter" class="form-select">
+                        <option value="">— любой —</option>
+                        <option value="__none__" {% if filters.contract_number == '__none__' %}selected{% endif %}>— без договора —</option>
+                        {% for num in contract_numbers %}
+                        <option value="{{ num }}" {% if filters.contract_number == num %}selected{% endif %}>
+                            {{ num }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">2. Категория</label>
+                    <select name="category" id="categoryFilter" class="form-select">
                         <option value="">— любая —</option>
                         {% for cat in categories %}
                         <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>
@@ -61,10 +73,22 @@
                     <input type="text" name="catalog_description" class="form-control" 
                            placeholder="Например: газон" value="{{ filters.catalog_description }}">
                 </div>
+            </div>
+            <div class="row">
                 <div class="col-md-4 mb-2">
                     <label class="form-label">Описание позиции</label>
                     <input type="text" name="description" class="form-control" 
                            placeholder="Поиск по описанию" value="{{ filters.description or '' }}">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Код позиции LM</label>
+                    <input type="text" name="lm_code" class="form-control" 
+                           placeholder="Код LM или его часть" value="{{ filters.lm_code or '' }}">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">№ каталога и строки</label>
+                    <input type="text" name="catalog_line" class="form-control" 
+                           placeholder="Например: 1186" value="{{ filters.catalog_line or '' }}">
                 </div>
             </div>
             <div class="row">
@@ -127,7 +151,7 @@
         {% if has_filters %}(применены фильтры){% endif %}
     </span>
     <form method="get" action="/tarif" class="d-flex align-items-center gap-2 mb-0">
-        {% for key in ['category', 'catalog_description', 'description', 'price_from', 'price_to', 'unit', 'nds_rate'] %}
+        {% for key in ['contract_number', 'category', 'catalog_description', 'description', 'lm_code', 'catalog_line', 'price_from', 'price_to', 'unit', 'nds_rate'] %}
         {% if filters[key] %}<input type="hidden" name="{{ key }}" value="{{ filters[key] }}">{% endif %}
         {% endfor %}
         <label class="form-label mb-0 text-nowrap">Выводить строк:</label>
@@ -143,7 +167,9 @@
     <table class="table table-striped table-bordered table-hover">
         <thead class="table-dark">
             <tr>
+                <th>№ договора</th>
                 <th>№ каталога</th>
+                <th>Код LM</th>
                 <th>Категория</th>
                 <th>Описание позиции</th>
                 <th>Ед. изм.</th>
@@ -156,7 +182,9 @@
         <tbody>
             {% for item in items %}
             <tr>
+                <td>{{ item.contract_number or '—' }}</td>
                 <td><strong>{{ item.catalog_line }}</strong></td>
+                <td>{{ item.lm_code or '—' }}</td>
                 <td>{{ item.category }}</td>
                 <td>{{ (item.description or '')[:80] }}{% if (item.description or '')|length > 80 %}...{% endif %}</td>
                 <td>{{ item.unit }}</td>
@@ -174,7 +202,7 @@
 
 <!-- НАВИГАЦИЯ ПО СТРАНИЦАМ -->
 {% if total_pages > 1 %}
-{% macro page_url(p) %}/tarif?page={{ p }}&limit={{ page_limit }}{% for key in ['category', 'catalog_description', 'description', 'price_from', 'price_to', 'unit', 'nds_rate'] %}{% if filters[key] %}&{{ key }}={{ filters[key] | urlencode }}{% endif %}{% endfor %}{% endmacro %}
+{% macro page_url(p) %}/tarif?page={{ p }}&limit={{ page_limit }}{% for key in ['contract_number', 'category', 'catalog_description', 'description', 'lm_code', 'catalog_line', 'price_from', 'price_to', 'unit', 'nds_rate'] %}{% if filters[key] %}&{{ key }}={{ filters[key] | urlencode }}{% endif %}{% endfor %}{% endmacro %}
 <nav class="d-flex justify-content-center align-items-center gap-2 my-3 flex-wrap" aria-label="Навигация по страницам">
     {% if has_prev %}
     <a href="{{ page_url(current_page - 1) }}" class="btn btn-sm btn-outline-primary">&#8592; Назад</a>
@@ -204,6 +232,31 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("select.auto-submit").forEach(function (sel) {
         sel.addEventListener("change", function () { sel.form.submit(); });
     });
+
+    /* Категории подгружаются под выбранный договор без отправки формы (AJAX) */
+    const contractFilter = document.getElementById("contractFilter");
+    const categoryFilter = document.getElementById("categoryFilter");
+    if (contractFilter && categoryFilter) {
+        contractFilter.addEventListener("change", async function () {
+            const value = contractFilter.value;
+            const selected = categoryFilter.value;
+            try {
+                const resp = await fetch("/tarif/categories?contract_number=" + encodeURIComponent(value));
+                const data = await resp.json();
+                if (!data.ok) return;
+                categoryFilter.innerHTML = '<option value="">— любая —</option>' +
+                    data.categories.map(function (cat) {
+                        const opt = document.createElement("option");
+                        opt.value = cat;
+                        opt.textContent = cat;
+                        return opt.outerHTML;
+                    }).join("");
+                if (categoryFilter.value !== selected) categoryFilter.value = "";
+            } catch (err) {
+                /* при ошибке остаётся текущий список */
+            }
+        });
+    }
 });
 </script>
 

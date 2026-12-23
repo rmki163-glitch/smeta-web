@@ -374,3 +374,111 @@ def calculate_profitability(db: Session, smeta_id: int) -> dict:
         "profit_amount": round(profit_amount, 2),
         "profitability_percent": round(profitability_percent, 2),
     }
+
+
+# ==================== ВЫПЛАТА ПОДРЯДЧИКУ (п.4 ТЗ) ====================
+
+# Доля безнала, остающаяся после налогов при расчёте выплаты
+PAYOUT_RETENTION_RATE = 0.83
+
+
+def get_contractor_payout_params(db: Session, smeta_id: int) -> dict:
+    """Параметры выплаты: прайс, процент, доп. сумма (настройки на смету)."""
+    from app.services.settings_service import get_setting
+
+    smeta = db.get(Smeta, smeta_id)
+    if not smeta:
+        return {"price": 0.0, "percent": 0.0, "additional": 0.0}
+
+    prefix = f"contractor_payout#{smeta_id}"
+
+    def _f(key: str, default: float) -> float:
+        raw = get_setting(db, f"{prefix}#{key}", "", user_id=None)
+        if not raw:
+            raw = get_setting(db, f"contractor_payout_{key}", "", user_id=None)
+        try:
+            return float(raw) if raw else default
+        except (TypeError, ValueError):
+            return default
+
+    return {
+        "price": _f("price", 0.0),
+        "percent": _f("percent", 0.0),
+        "additional": _f("additional", 0.0),
+    }
+
+
+def save_contractor_payout_params(db: Session, smeta_id: int, price: float, percent: float, additional: float) -> None:
+    """Сохраняет параметры выплаты подрядчику по конкретной смете.
+
+    Ключи contractor_payout#<id>#... индивидуальны для каждой сметы и не входят
+    в DEFAULTS, поэтому пишутся напрямую в таблицу settings (set_setting
+    отклоняет незарегистрированные ключи).
+    """
+    from app.models.setting import Setting
+
+    smeta = db.get(Smeta, smeta_id)
+    if not smeta:
+        raise ValueError(f"Смета с id={smeta_id} не найдена")
+    prefix = f"contractor_payout#{smeta_id}"
+    values = {
+        "price": repr(float(price or 0)),
+        "percent": repr(float(percent or 0)),
+        "additional": repr(float(additional or 0)),
+    }
+    for suffix, value in values.items():
+        key = f"{prefix}#{suffix}"
+        row = db.get(Setting, key)
+        if row:
+            row.value = value
+        else:
+            db.add(Setting(key=key, value=value))
+    db.commit()
+
+
+def calculate_contractor_payout(db: Session, smeta_id: int) -> dict:
+    """Выплата подрядчику по формуле ТЗ (п.4):
+
+        Выплата = Прайс × Процент / 100 × 0.83 − Нал − Доп
+        Сумма подрядчика = Итого без НДС − Выплата
+
+    Прайс/процент/доп. сумма задаются для сметы (см. get/save_..._params);
+    при неуказанных значениях берутся нули — результат считается по формуле.
+    """
+    from app.services.settings_service import get_setting
+
+    smeta = db.get(Smeta, smeta_id)
+    if not smeta:
+        return {
+            "total_without_nds": 0.0,
+            "price": 0.0, "percent": 0.0, "additional": 0.0,
+            "payout": 0.0, "contractor_sum": 0.0,
+        }
+
+    params = get_contractor_payout_params(db, smeta_id)
+    total_without_nds = float(smeta.total_without_nds or 0)
+
+    # Наличные расходы сметы
+    cash_expenses = (
+        db.query(func.coalesce(func.sum(SmetaCost.amount), 0.0))
+        .filter(
+            SmetaCost.smeta_id == smeta_id,
+            SmetaCost.payment_type == "cash",
+        )
+        .scalar()
+    ) or 0.0
+    cash_expenses = float(cash_expenses)
+
+    payout = (params["price"] * params["percent"] / 100.0) * PAYOUT_RETENTION_RATE \
+        - cash_expenses - params["additional"]
+    contractor_sum = total_without_nds - payout
+
+    return {
+        "total_without_nds": round(total_without_nds, 2),
+        "price": round(params["price"], 2),
+        "percent": round(params["percent"], 2),
+        "additional": round(params["additional"], 2),
+        "cash_expenses": round(cash_expenses, 2),
+        "payout": round(payout, 2),
+        "contractor_sum": round(contractor_sum, 2),
+    }

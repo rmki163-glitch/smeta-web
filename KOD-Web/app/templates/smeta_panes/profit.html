@@ -57,4 +57,67 @@
         <span>⚠️ <strong>Внимание!</strong> Рентабельность ниже нормативной (10%). Рекомендуется перепроверить безналичные платежи подрядчикам и сократить сопутствующие наличные расходы.</span>
     </div>
     {% endif %}
+
+    <!-- ВЫПЛАТА ПОДРЯДЧИКУ (п.4 ТЗ) -->
+    <hr class="mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0 fw-bold">💳 Выплата подрядчику</h6>
+        <small class="text-muted">Формула: Прайс × Процент / 100 × 0.83 − Нал − Доп; Сумма = Итого без НДС − Выплата</small>
+    </div>
+    <div id="contractorPayoutBlock" data-smeta-id="{{ smeta.id }}">
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-md-3 col-6">
+                <label class="form-label small mb-1">Прайс</label>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm payout-field" id="payoutPrice" value="{{ contractor_payout.price }}">
+            </div>
+            <div class="col-md-2 col-6">
+                <label class="form-label small mb-1">Процент</label>
+                <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm payout-field" id="payoutPercent" value="{{ contractor_payout.percent }}">
+            </div>
+            <div class="col-md-3 col-6">
+                <label class="form-label small mb-1">Доп. (наличные)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm payout-field" id="payoutAdditional" value="{{ contractor_payout.additional }}">
+            </div>
+            <div class="col-md-2 col-6">
+                <button type="button" id="payoutSaveBtn" class="btn btn-sm btn-outline-primary w-100">💾 Сохранить</button>
+            </div>
+            <div class="col-md-2 col-6">
+                <button type="button" id="payoutRecalcBtn" class="btn btn-sm btn-outline-secondary w-100">🔄 Пересчитать</button>
+            </div>
+        </div>
+        <div class="row text-center g-3">
+            <div class="col-md-3 col-6">
+                <div class="card h-100">
+                    <div class="card-body py-2">
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">Наличные расходы</p>
+                        <h6 class="mb-0 payout-field-value" data-field="cash_expenses">{{ "{:,.2f}".format(contractor_payout.cash_expenses) }} ₽</h6>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card h-100">
+                    <div class="card-body py-2">
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">Выплата подрядчику</p>
+                        <h6 class="mb-0 text-danger payout-field-value" data-field="payout">{{ "{:,.2f}".format(contractor_payout.payout) }} ₽</h6>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card h-100">
+                    <div class="card-body py-2">
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">Итого без НДС</p>
+                        <h6 class="mb-0 payout-field-value" data-field="total_without_nds">{{ "{:,.2f}".format(contractor_payout.total_without_nds) }} ₽</h6>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card h-100 border-primary">
+                    <div class="card-body py-2">
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">Сумма подрядчика</p>
+                        <h5 class="mb-0 text-primary payout-field-value" data-field="contractor_sum">{{ "{:,.2f}".format(contractor_payout.contractor_sum) }} ₽</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

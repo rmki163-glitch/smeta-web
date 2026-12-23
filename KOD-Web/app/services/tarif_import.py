@@ -52,6 +52,27 @@ TEXT_FIELDS = [
     "tnved_code", "traceability", "okpd2", "country_origin",
 ]
 
+# Визуально одинаковые латинские буквы, заменяемые на кириллицу
+# ТОЛЬКО в строках, где уже есть кириллица (артикулы/бренды не трогаем)
+_LATIN_TO_CYRILLIC = str.maketrans({
+    "A": "А", "B": "В", "C": "С", "E": "Е", "H": "Н", "K": "К", "M": "М",
+    "O": "О", "P": "Р", "T": "Т", "X": "Х", "Y": "У",
+    "a": "а", "c": "с", "e": "е", "o": "о", "p": "р", "x": "х", "y": "у",
+})
+
+
+def normalize_latin_to_cyrillic(text: str) -> str:
+    """Заменяет латиницу на кириллицу в строках, уже содержащих кириллицу.
+
+    Против «Cпуск» с латинской C: такие позиции не находятся поиском.
+    Строки без кириллицы (артикулы, бренды, коды) не трогаются.
+    """
+    if not text:
+        return text
+    if not any("\u0400" <= ch <= "\u04FF" for ch in text):
+        return text
+    return text.translate(_LATIN_TO_CYRILLIC)
+
 
 def parse_nds_rate(value) -> float:
     """Преобразует ставку НДС из текста в число."""
@@ -139,7 +160,7 @@ def parse_tarif_file(file_path):
             skipped += 1
             continue
 
-        record = {field: _cell_str(values.get(field)) for field in TEXT_FIELDS}
+        record = {field: normalize_latin_to_cyrillic(_cell_str(values.get(field))) for field in TEXT_FIELDS}
         record["price"] = parse_price(values.get("price"))
         record["nds_rate"] = parse_nds_rate(values.get("nds_rate"))
         record["item_type"] = "material"

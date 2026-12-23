@@ -4,7 +4,10 @@ echo ============================================
 echo    SMETA-WEB - RELEASE
 echo ============================================
 echo.
-set /p VERSION="Version (e.g. 1.1.0): "
+echo Released versions:
+git tag -l "v*" --sort=v:refname
+echo.
+set /p VERSION="New version: "
 if "%VERSION%"=="" (
     echo No version - cancelled.
     pause

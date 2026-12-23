@@ -14,6 +14,15 @@ DEFAULTS = {
     "session_timeout_minutes": "480",
     "max_failed_logins": "5",
     "lockout_duration_minutes": "15",
+    # Реквизиты фирмы (п.5 ТЗ): редактируются в «Утилитах», подставляются в форму договора и экспорт
+    "company_name": "ВЭК СЕРВИС",
+    "company_branch": "4074177000",
+    "company_email": "mohovm@vekservis.ru",
+    # Выплата подрядчику (п.4 ТЗ): значения по умолчанию; для конкретной сметы —
+    # ключи contractor_payout#<smeta_id>#{price,percent,additional}
+    "contractor_payout_price": "0",
+    "contractor_payout_percent": "0",
+    "contractor_payout_additional": "0",
 }
 ALLOWED_TAB_POSITIONS = ("top", "bottom", "left", "right")
 ALLOWED_PROFIT_MODES = ("embedded", "modal")

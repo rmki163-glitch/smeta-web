@@ -32,6 +32,7 @@ from app.services import tarif_service, smeta_service, export_service, smeta_app
 from app.services.tarif_import import parse_tarif_file, import_tarif_versioned
 from app.services.smeta_cost_service import (
     CASH_RETENTION_RATE, get_costs_by_smeta, update_cost, calculate_profitability, add_cost, delete_cost, patch_cost,
+    calculate_contractor_payout, get_contractor_payout_params, save_contractor_payout_params,
 )
 
 from app.services import settings_service
@@ -290,7 +291,15 @@ async def dogovor_create_form(request: Request, db: Session = Depends(get_db)):
     if denied:
         return denied
     nds_rates = db.query(NdsRate).all()
-    return templates.TemplateResponse(request, "dogovor_form.html", {"nds_rates": nds_rates, "dogovor": None})
+    company = {
+        "company_name": settings_service.get_setting(db, "company_name", "ВЭК СЕРВИС"),
+        "company_branch": settings_service.get_setting(db, "company_branch", "4074177000"),
+        "company_email": settings_service.get_setting(db, "company_email", "mohovm@vekservis.ru"),
+    }
+    return templates.TemplateResponse(
+        request, "dogovor_form.html",
+        {"nds_rates": nds_rates, "dogovor": None, **company},
+    )
 
 
 @router.post("/dogovory/create")
@@ -329,7 +338,14 @@ async def dogovor_edit_form(request: Request, dogovor_id: int, db: Session = Dep
             request, "error.html", {"message": "Договор не найден"}, status_code=404,
         )
     nds_rates = db.query(NdsRate).all()
-    return templates.TemplateResponse(request, "dogovor_form.html", {"nds_rates": nds_rates, "dogovor": dogovor})
+    company = {
+        "company_name": settings_service.get_setting(db, "company_name", "ВЭК СЕРВИС"),
+        "company_branch": settings_service.get_setting(db, "company_branch", "4074177000"),
+        "company_email": settings_service.get_setting(db, "company_email", "mohovm@vekservis.ru"),
+    }
+    return templates.TemplateResponse(
+        request, "dogovor_form.html", {"nds_rates": nds_rates, "dogovor": dogovor, **company},
+    )
 
 
 @router.post("/dogovory/{dogovor_id}/edit")
@@ -513,6 +529,9 @@ async def tarif_page(
     category: str = Query(None),
     catalog_description: str = Query(None),
     description: str = Query(None),
+    contract_number: str = Query(None),
+    lm_code: str = Query(None),
+    catalog_line: str = Query(None),
     price_from: str = Query(None),
     price_to: str = Query(None),
     unit: str = Query(None),
@@ -524,6 +543,7 @@ async def tarif_page(
     db: Session = Depends(get_db),
 ):
     stats = {"tarif_count": tarif_service.active_tarif_query(db).count()}
+    contract_numbers = tarif_service.get_unique_contract_numbers(db)
     categories = tarif_service.get_unique_categories(db)
 
     page_limit = 50
@@ -543,10 +563,17 @@ async def tarif_page(
         msg = "Некорректное значение: " + ", ".join(errors)
         msg_type = "danger"
 
+    contract_val = (contract_number or "").strip()
+    lm_val = (lm_code or "").strip()
+    line_val = (catalog_line or "").strip()
+
     has_filters = bool(
         (category and category.strip())
         or (catalog_description and catalog_description.strip())
         or (description and description.strip())
+        or contract_val
+        or lm_val
+        or line_val
         or (unit and unit.strip())
         or pf is not None
         or pt is not None
@@ -554,12 +581,26 @@ async def tarif_page(
     )
 
     def _apply_filters(query):
+        if contract_val:
+            if contract_val == "__none__":
+                query = query.filter(
+                    or_(
+                        Tarif.contract_number.is_(None),
+                        Tarif.contract_number == "",
+                    )
+                )
+            else:
+                query = query.filter(Tarif.contract_number == contract_val)
         if category and category.strip():
             query = query.filter(Tarif.category == category.strip())
         if catalog_description and catalog_description.strip():
-            query = query.filter(Tarif.catalog_description.ilike(f"%{catalog_description.strip()}%"))
+            query = query.filter(tarif_service._like_ci(Tarif.catalog_description, catalog_description))
         if description and description.strip():
-            query = query.filter(Tarif.description.ilike(f"%{description.strip()}%"))
+            query = query.filter(tarif_service._like_ci(Tarif.description, description))
+        if lm_val:
+            query = query.filter(tarif_service._like_ci(Tarif.lm_code, lm_val))
+        if line_val:
+            query = query.filter(Tarif.catalog_line.like(f"%{line_val}%"))
         if pf is not None:
             query = query.filter(Tarif.price >= pf)
         if pt is not None:
@@ -574,6 +615,14 @@ async def tarif_page(
         base = _apply_filters(tarif_service.active_tarif_query(db))
     else:
         base = tarif_service.active_tarif_query(db)
+
+    # Сортировка по ТЗ: договор → категория → описание → № каталога и строки
+    base = base.order_by(
+        func.smeta_lower(func.coalesce(Tarif.contract_number, "")),
+        func.smeta_lower(func.coalesce(Tarif.category, "")),
+        func.smeta_lower(func.coalesce(Tarif.description, "")),
+        func.coalesce(Tarif.catalog_line, ""),
+    )
 
     total_count = base.count()
     total_pages = max(1, (total_count + page_limit - 1) // page_limit)
@@ -596,12 +645,16 @@ async def tarif_page(
         {
             "items": items,
             "categories": categories,
+            "contract_numbers": contract_numbers,
             "stats": stats,
             "nds_rates": db.query(NdsRate).all(),
             "filters": {
                 "category": category or "",
                 "catalog_description": catalog_description or "",
                 "description": description or "",
+                "contract_number": contract_val,
+                "lm_code": lm_val,
+                "catalog_line": line_val,
                 "price_from": price_from or "",
                 "price_to": price_to or "",
                 "unit": unit or "",
@@ -619,6 +672,21 @@ async def tarif_page(
             "msg_type": msg_type,
         },
     )
+
+
+@router.get("/tarif/categories")
+async def tarif_categories_ajax(
+    request: Request,
+    contract_number: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    """AJAX: категории под выбранный договор (только активный каталог)."""
+    value = (contract_number or "").strip()
+    if not value or value == "__none__":
+        categories = tarif_service.get_unique_categories(db)
+    else:
+        categories = tarif_service.get_unique_categories_by_contract(db, value)
+    return JSONResponse({"ok": True, "categories": categories})
 
 
 def _clear_tarif_catalog(db: Session) -> int:
@@ -1520,6 +1588,7 @@ async def smeta_view_page(request: Request, smeta_id: int, db: Session = Depends
 
     costs_list = get_costs_by_smeta(db, smeta_id) or []
     profitability = calculate_profitability(db, smeta_id)
+    contractor_payout = calculate_contractor_payout(db, smeta_id)
 
     contract_number = smeta.dogovor.number if smeta.dogovor else None
 
@@ -1532,6 +1601,7 @@ async def smeta_view_page(request: Request, smeta_id: int, db: Session = Depends
             "approvals": smeta_approval_service.get_approvals(db, smeta_id),
             "costs": costs_list,
             "profitability": profitability,
+            "contractor_payout": contractor_payout,
             "today": date.today().isoformat(),
             "tab_position": settings_service.get_setting(
                 db, "default_tab_position", "top", user_id=user.id if user else None
@@ -1586,6 +1656,7 @@ def _pane_context(db: Session, smeta: Smeta, pane: str, user=None, allowed_store
     if pane in ("costs", "profit"):
         ctx["costs"] = get_costs_by_smeta(db, smeta.id) or []
         ctx["profitability"] = calculate_profitability(db, smeta.id)
+        ctx["contractor_payout"] = calculate_contractor_payout(db, smeta.id)
         return ctx
 
     if pane == "approvals":
@@ -1832,6 +1903,45 @@ async def smeta_profit_json(request: Request, smeta_id: int, db: Session = Depen
         return denied
     profitability = calculate_profitability(db, smeta_id)
     return JSONResponse({"ok": True, "profitability": profitability})
+
+
+@router.get("/smeta/{smeta_id}/contractor-payout")
+async def smeta_contractor_payout_json(request: Request, smeta_id: int, db: Session = Depends(get_db)):
+    """Выплата подрядчику: параметры + расчёт по формуле ТЗ (п.4)."""
+    smeta, denied = _smeta_for_view(db, request, smeta_id, json_mode=True)
+    if denied:
+        return denied
+    return JSONResponse({"ok": True, "payout": calculate_contractor_payout(db, smeta_id)})
+
+
+@router.post("/smeta/{smeta_id}/contractor-payout")
+async def smeta_contractor_payout_save(
+    request: Request,
+    smeta_id: int,
+    payload: dict = Body(default={}),
+    db: Session = Depends(get_db),
+):
+    """Сохранение параметров выплаты (прайс/процент/доп.) и возврат расчёта."""
+    smeta, denied = _smeta_for_edit(db, request, smeta_id, json_mode=True)
+    if denied:
+        return denied
+
+    def _num(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+
+    try:
+        save_contractor_payout_params(
+            db, smeta_id,
+            price=_num(payload.get("price")),
+            percent=max(0.0, min(100.0, _num(payload.get("percent")))),
+            additional=_num(payload.get("additional")),
+        )
+    except ValueError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+    return JSONResponse({"ok": True, "payout": calculate_contractor_payout(db, smeta_id)})
 
 
 @router.post("/settings/ui")

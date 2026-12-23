@@ -6,7 +6,7 @@ import re
 from typing import List
 
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, exists, false as sqlalchemy_false
+from sqlalchemy import or_, and_, exists, false as sqlalchemy_false, func
 
 from app.models import Tarif, TarifVersion
 
@@ -25,6 +25,16 @@ def _active_only(query):
 def active_tarif_query(db: Session):
     """Запрос по актуальным (не архивным) позициям каталога."""
     return _active_only(db.query(Tarif))
+
+
+def _smeta_lower(field):
+    """Регистронезависимое сравнение с учётом кириллицы (func.smeta_lower)."""
+    return func.smeta_lower(field)
+
+
+def _like_ci(field, term: str):
+    """Регистронезависимый LIKE по подстроке (кириллица — через smeta_lower)."""
+    return _smeta_lower(field).like(f"%{(term or '').strip()}%".lower())
 
 
 def _contract_variants(contract_number: str) -> set:
@@ -58,7 +68,10 @@ def get_unique_categories(db: Session) -> list:
 
 
 def get_unique_categories_by_contract(db: Session, contract_number: str) -> list:
-    """Возвращает категории ТОЛЬКО для конкретного договора"""
+    """Возвращает категории ТОЛЬКО для конкретного договора (или все, если пусто)"""
+    if not contract_number:
+        return get_unique_categories(db)
+
     variants = _contract_variants(contract_number)
     if not variants:
         return []
@@ -70,6 +83,20 @@ def get_unique_categories_by_contract(db: Session, contract_number: str) -> list
         .all()
     )
     return sorted([r[0] for r in results if r[0]])
+
+
+def get_unique_contract_numbers(db: Session) -> list:
+    """Все непустые номера договоров активного каталога (для фильтра «№ договора»)."""
+    results = (
+        _active_only(
+            db.query(Tarif.contract_number)
+            .filter(Tarif.contract_number.isnot(None))
+            .filter(Tarif.contract_number != "")
+        )
+        .distinct()
+        .all()
+    )
+    return sorted([r[0].strip() for r in results if r[0] and r[0].strip()])
 
 
 def search_tarif(
@@ -90,11 +117,10 @@ def search_tarif(
         filters_count += 1
 
     if catalog_description and catalog_description.strip():
-        search_term = f"%{catalog_description.strip()}%"
         query = query.filter(
             or_(
-                Tarif.catalog_description.ilike(search_term),
-                Tarif.description.ilike(search_term),
+                _like_ci(Tarif.catalog_description, catalog_description),
+                _like_ci(Tarif.description, catalog_description),
             )
         )
         filters_count += 1
@@ -139,11 +165,9 @@ def search_tarif_by_contract(
     if category and category.strip():
         query = query.filter(Tarif.category == category.strip())
     if catalog_description and catalog_description.strip():
-        query = query.filter(
-            Tarif.catalog_description.ilike(f"%{catalog_description.strip()}%")
-        )
+        query = query.filter(_like_ci(Tarif.catalog_description, catalog_description))
     if description and description.strip():
-        query = query.filter(Tarif.description.ilike(f"%{description.strip()}%"))
+        query = query.filter(_like_ci(Tarif.description, description))
     if price_from is not None:
         query = query.filter(Tarif.price >= price_from)
     if price_to is not None:

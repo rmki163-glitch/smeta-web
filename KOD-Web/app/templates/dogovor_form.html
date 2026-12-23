@@ -15,18 +15,18 @@
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Наименование подрядчика *</label>
-                    <input type="text" name="contractor_name" class="form-control" value="{{ dogovor.contractor_name if dogovor else 'ВЭК СЕРВИС' }}" required>
+                    <input type="text" name="contractor_name" class="form-control" value="{{ dogovor.contractor_name if dogovor else (company_name or 'ВЭК СЕРВИС') }}" required>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Отделение поставщика (ИНН/КПП) *</label>
-                    <input type="text" name="contractor_branch" class="form-control" value="{{ dogovor.contractor_branch if dogovor else '4074177000' }}" required>
+                    <input type="text" name="contractor_branch" class="form-control" value="{{ dogovor.contractor_branch if dogovor else (company_branch or '4074177000') }}" required>
                 </div>
             </div>
 
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">E-mail поставщика *</label>
-                    <input type="email" name="contractor_email" class="form-control" value="{{ dogovor.contractor_email if dogovor else 'mohovm@vekservis.ru' }}" required>
+                    <input type="email" name="contractor_email" class="form-control" value="{{ dogovor.contractor_email if dogovor else (company_email or 'mohovm@vekservis.ru') }}" required>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Ставка НДС по договору *</label>

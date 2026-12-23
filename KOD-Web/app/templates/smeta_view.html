@@ -470,6 +470,45 @@
         if (!result.ok) { alert(result.error || 'Ошибка пересчёта'); return; }
         await refreshPane('profit');
     });
+
+    /* ---------- Выплата подрядчику (п.4 ТЗ): сохранить / пересчитать ---------- */
+    function applyPayoutData(data) {
+        if (!data || !data.ok) return;
+        const block = document.getElementById('contractorPayoutBlock');
+        if (!block) return;
+        block.querySelectorAll('.payout-field-value').forEach(function (el) {
+            const field = el.dataset.field;
+            const value = data.payout[field];
+            if (value === undefined) return;
+            el.textContent = fmt(value) + ' ₽';
+        });
+    }
+
+    document.addEventListener('click', async function (e) {
+        const saveBtn = e.target.closest('#payoutSaveBtn');
+        const recalcBtn = e.target.closest('#payoutRecalcBtn');
+        if (!saveBtn && !recalcBtn) return;
+        const block = document.getElementById('contractorPayoutBlock');
+        if (!block || !root.contains(block)) return;
+        if (recalcBtn) {
+            const result = await api('GET', '/smeta/' + SMETA_ID + '/contractor-payout');
+            applyPayoutData(result);
+            return;
+        }
+        const num = id => parseFloat(document.getElementById(id).value) || 0;
+        saveBtn.disabled = true;
+        const result = await api('POST', '/smeta/' + SMETA_ID + '/contractor-payout', {
+            price: num('payoutPrice'),
+            percent: num('payoutPercent'),
+            additional: num('payoutAdditional'),
+        });
+        saveBtn.disabled = false;
+        if (result.ok) {
+            applyPayoutData(result);
+        } else {
+            alert(result.error || 'Ошибка сохранения параметров выплаты');
+        }
+    });
 })();
 </script>
 

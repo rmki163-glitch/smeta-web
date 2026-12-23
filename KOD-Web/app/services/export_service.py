@@ -197,14 +197,14 @@ class SmetaExporter:
                 c3.alignment = align_center
                 c3.border = thin_border
 
-            # 4-7: Реквизиты поставщика
+            # 4-7: Реквизиты поставщика (fallback — реквизиты фирмы из настроек)
             c4 = ws.cell(row=row, column=4)
-            c4.value = item.contractor_name or "ВЭК СЕРВИС"
+            c4.value = item.contractor_name or getattr(self, "_company_name", "ВЭК СЕРВИС")
             c4.alignment = align_center
             c4.border = thin_border
 
             c5 = ws.cell(row=row, column=5)
-            c5.value = item.contractor_branch or "4074177000"
+            c5.value = item.contractor_branch or getattr(self, "_company_branch", "4074177000")
             c5.alignment = align_center
             c5.border = thin_border
 
@@ -214,7 +214,7 @@ class SmetaExporter:
             c6.border = thin_border
 
             c7 = ws.cell(row=row, column=7)
-            c7.value = item.contractor_email or "mohovm@vekservis.ru"
+            c7.value = item.contractor_email or getattr(self, "_company_email", "mohovm@vekservis.ru")
             c7.alignment = align_center
             c7.border = thin_border
 
@@ -407,6 +407,29 @@ class SmetaExporter:
         lines_count = note_text.count("\n") + 1
         ws.row_dimensions[note_row].height = max(45, lines_count * 18)
 
+    def _last_content_row(self, ws) -> int:
+        """Последняя строка с содержимым (позиции + итоги + примечание).
+
+        Идём от конца листа вверх до первой строки, где есть значение.
+        """
+        for r in range(ws.max_row, self.start_row - 1, -1):
+            for c in range(1, ws.max_column + 1):
+                if ws.cell(row=r, column=c).value not in (None, ""):
+                    return r
+        return ws.max_row
+
+    def _apply_print_area(self, ws) -> None:
+        """Печать только заполненной области: A1:S<последняя строка с содержимым>.
+
+        Убирает пустые страницы при печати после вставки/удаления строк.
+        """
+        last_row = self._last_content_row(ws)
+        last_col = ws.max_column if ws.max_column and ws.max_column < 19 else 19
+        try:
+            ws.print_area = f"A1:{ws.cell(row=1, column=last_col).coordinate[0]}{last_row}"
+        except Exception:
+            logger.warning("Не удалось установить область печати")
+
     def export(self, db: Session, smeta_id: int) -> str:
         smeta = (
             db.query(Smeta)
@@ -426,6 +449,12 @@ class SmetaExporter:
 
         if not self._template_path.exists():
             raise FileNotFoundError(f"Шаблон не найден: {self._template_path}")
+
+        # Реквизиты фирмы из настроек (п.5 ТЗ) — fallback для позиций без своих
+        from app.services.settings_service import get_setting
+        self._company_name = get_setting(db, "company_name", "ВЭК СЕРВИС")
+        self._company_branch = get_setting(db, "company_branch", "4074177000")
+        self._company_email = get_setting(db, "company_email", "mohovm@vekservis.ru")
 
         self._output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -448,6 +477,7 @@ class SmetaExporter:
             self._fill_positions(ws, items)
             self._fill_totals(ws, smeta, items)
             self._fill_note(ws, smeta)
+            self._apply_print_area(ws)
 
             wb.save(output_path)
             logger.info(f"Смета экспортирована: {output_path}")

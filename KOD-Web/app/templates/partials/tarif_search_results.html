@@ -2,6 +2,9 @@
 {% if error %}
 <div class="alert alert-danger py-2">{{ error }}</div>
 {% endif %}
+{% if group_filter_hint %}
+<div class="alert alert-info py-2 small mb-2">{{ group_filter_hint }}</div>
+{% endif %}
 <h6>Результаты поиска ({{ items|length }})
     {% if contract_number %}
         <span class="badge bg-info">Фильтр по договору: {{ contract_number }}</span>
@@ -14,6 +17,7 @@
         <thead class="table-light">
             <tr>
                 <th>№ кат.</th>
+                <th>Группа</th>
                 <th>Категория</th>
                 <th>Описание</th>
                 <th>Ед.</th>
@@ -26,6 +30,11 @@
             {% for item in items %}
             <tr>
                 <td><small>{{ item.catalog_line }}</small></td>
+                <td>
+                    {% if item.catalog_group %}
+                    <span class="badge bg-secondary">{{ item.catalog_group }}{% if group_names and group_names.get(item.catalog_group) %} ({{ group_names[item.catalog_group] }}){% endif %}</span>
+                    {% endif %}
+                </td>
                 <td><small>{{ item.category }}</small></td>
                 <td>{{ item.description }}</td>
                 <td>{{ item.unit }}</td>

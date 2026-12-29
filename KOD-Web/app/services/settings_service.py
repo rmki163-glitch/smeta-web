@@ -18,11 +18,8 @@ DEFAULTS = {
     "company_name": "ВЭК СЕРВИС",
     "company_branch": "4074177000",
     "company_email": "mohovm@vekservis.ru",
-    # Выплата подрядчику (п.4 ТЗ): значения по умолчанию; для конкретной сметы —
-    # ключи contractor_payout#<smeta_id>#{price,percent,additional}
-    "contractor_payout_price": "0",
-    "contractor_payout_percent": "0",
-    "contractor_payout_additional": "0",
+    # Перевод подрядчикам (п.4 ТЗ): целевой процент рентабельности, глобальная настройка
+    "contractor_margin_percent": "30",
 }
 ALLOWED_TAB_POSITIONS = ("top", "bottom", "left", "right")
 ALLOWED_PROFIT_MODES = ("embedded", "modal")

@@ -152,9 +152,18 @@ def search_tarif_by_contract(
     price_to: float = None,
     price_exact: float = None,
     limit: int = 100,
+    catalog_group_codes: list = None,
 ) -> List[Tarif]:
-    """Поиск по тарифу с жёсткой фильтрацией по конкретному договору"""
+    """Поиск по тарифу с жёсткой фильтрацией по конкретному договору.
+
+    catalog_group_codes — группы доступа заказчика (п.B6 ТЗ 27.12): если
+    заданы, показываются только позиции этих групп; если пусто/None —
+    фильтра по группе нет (заказчик без групп).
+    """
     query = _active_only(db.query(Tarif))
+
+    if catalog_group_codes:
+        query = query.filter(Tarif.catalog_group.in_(catalog_group_codes))
 
     variants = _contract_variants(contract_number)
     if variants:

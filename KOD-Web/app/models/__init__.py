@@ -26,6 +26,7 @@ from app.models.user import (
     ROLE_LABELS,
 )
 from app.models.user_store import UserStore
+from app.models.catalog_group import CatalogGroup, ZakazchikCatalogGroup
 
 __all__ = [
     "Smeta",
@@ -44,6 +45,8 @@ __all__ = [
     "User",
     "UserSession",
     "UserStore",
+    "CatalogGroup",
+    "ZakazchikCatalogGroup",
     "ROLE_ENGINEER",
     "ROLE_MANAGER",
     "ROLE_ADMIN",

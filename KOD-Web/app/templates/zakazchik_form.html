@@ -53,6 +53,33 @@
                 <textarea name="address" class="form-control" rows="2" 
                           placeholder="Полный адрес заказчика">{{ zakazchik.address if zakazchik else '' }}</textarea>
             </div>
+
+            <div class="card bg-light border-0 mb-2">
+                <div class="card-body py-2">
+                    <label class="form-label fw-bold mb-1">Группы доступа каталога</label>
+                    <div class="small text-muted mb-2">
+                        Коды городов/объектов из тарифа; у заказчика может быть несколько групп.
+                        Заказчик без групп — в тарифе и поиске сметы будут показаны все позиции (без фильтра по группе).
+                    </div>
+                    <div class="row">
+                        {% for g in all_groups %}
+                        <div class="col-md-4 col-6 form-check ms-2 mb-1">
+                            <input class="form-check-input" type="checkbox" name="catalog_group_ids" value="{{ g.id }}" id="grp{{ g.id }}"
+                                   {% if zakazchik and g.id in selected_group_ids %}checked{% endif %}>
+                            <label class="form-check-label" for="grp{{ g.id }}">{{ g.code }}{% if g.name %} ({{ g.name }}){% endif %}</label>
+                        </div>
+                        {% endfor %}
+                        {% if not all_groups %}
+                        <div class="col-12 small text-muted">Справочник групп пуст — заполните его в «Группы доступа».</div>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex gap-2 align-items-end mt-2">
+                        <span class="small text-muted">+ добавить группу:</span>
+                        <input type="text" name="new_group_code" class="form-control form-control-sm" style="max-width: 160px;" placeholder="Код" maxlength="100">
+                        <input type="text" name="new_group_name" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Имя (город)" maxlength="255">
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
     

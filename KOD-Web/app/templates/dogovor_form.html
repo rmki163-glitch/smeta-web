@@ -33,7 +33,7 @@
                     <select name="nds_rate_id" class="form-select" required>
                         {% for rate in nds_rates %}
                         <option value="{{ rate.id }}" {% if dogovor and dogovor.nds_rate_id == rate.id %}selected{% endif %}>
-                            {{ rate.rate }}% ({{ rate.description }})
+                            {{ rate.rate | nds_rate_int }}% ({{ rate.description }})
                         </option>
                         {% endfor %}
                     </select>

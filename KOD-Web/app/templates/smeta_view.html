@@ -471,43 +471,36 @@
         await refreshPane('profit');
     });
 
-    /* ---------- Выплата подрядчику (п.4 ТЗ): сохранить / пересчитать ---------- */
+    /* ---------- Перевод подрядчикам (п.4 ТЗ): мгновенный пересчёт по input ---------- */
     function applyPayoutData(data) {
         if (!data || !data.ok) return;
-        const block = document.getElementById('contractorPayoutBlock');
-        if (!block) return;
-        block.querySelectorAll('.payout-field-value').forEach(function (el) {
-            const field = el.dataset.field;
-            const value = data.payout[field];
-            if (value === undefined) return;
-            el.textContent = fmt(value) + ' ₽';
-        });
+        const p = data.contractor_payout;
+        if (!p) return;
+        const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        const nfmt = n => Number(n || 0).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        set('payoutRevenue', nfmt(p.total_revenue));
+        set('payoutLimit', nfmt(p.payout_limit));
+        set('payoutMarginLabel', p.target_margin_percent);
+        set('payoutExpenses', nfmt(p.total_expenses));
+        set('payoutActualMargin', p.actual_margin_percent);
+        const value = document.getElementById('contractorPayoutValue');
+        if (value) {
+            value.textContent = nfmt(p.contractor_payout) + ' ₽';
+            value.classList.toggle('text-success', p.contractor_payout >= 0);
+            value.classList.toggle('text-danger', p.contractor_payout < 0);
+        }
     }
 
-    document.addEventListener('click', async function (e) {
-        const saveBtn = e.target.closest('#payoutSaveBtn');
-        const recalcBtn = e.target.closest('#payoutRecalcBtn');
-        if (!saveBtn && !recalcBtn) return;
+    document.addEventListener('change', async function (e) {
+        const input = e.target.closest('#contractorMarginInput');
+        if (!input || !root.contains(input)) return;
         const block = document.getElementById('contractorPayoutBlock');
-        if (!block || !root.contains(block)) return;
-        if (recalcBtn) {
-            const result = await api('GET', '/smeta/' + SMETA_ID + '/contractor-payout');
-            applyPayoutData(result);
-            return;
-        }
-        const num = id => parseFloat(document.getElementById(id).value) || 0;
-        saveBtn.disabled = true;
-        const result = await api('POST', '/smeta/' + SMETA_ID + '/contractor-payout', {
-            price: num('payoutPrice'),
-            percent: num('payoutPercent'),
-            additional: num('payoutAdditional'),
-        });
-        saveBtn.disabled = false;
-        if (result.ok) {
-            applyPayoutData(result);
-        } else {
-            alert(result.error || 'Ошибка сохранения параметров выплаты');
-        }
+        if (!block) return;
+        const margin = parseFloat(input.value);
+        if (isNaN(margin)) return;
+        const clamped = Math.max(0, Math.min(95, margin));
+        const result = await api('GET', '/smeta/' + SMETA_ID + '/contractor-payout?margin=' + clamped);
+        applyPayoutData(result);
     });
 })();
 </script>

@@ -13,7 +13,7 @@ from sqlalchemy.engine import Engine
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 _INDEXES_V1 = (
     "CREATE INDEX IF NOT EXISTS idx_smeta_item_order ON smeta_items (smeta_id, sort_order)",
@@ -278,6 +278,49 @@ def _apply_v6(conn) -> None:
     return None
 
 
+_CREATE_CATALOG_GROUPS_SQL = """
+CREATE TABLE IF NOT EXISTS catalog_groups (
+    id INTEGER NOT NULL PRIMARY KEY,
+    code VARCHAR(100) NOT NULL,
+    name VARCHAR(255),
+    is_active BOOLEAN NOT NULL DEFAULT 1
+)
+"""
+
+_CREATE_ZAKAZCHIK_CATALOG_GROUPS_SQL = """
+CREATE TABLE IF NOT EXISTS zakazchik_catalog_groups (
+    zakazchik_id INTEGER NOT NULL REFERENCES zakazchiki (id) ON DELETE CASCADE,
+    catalog_group_id INTEGER NOT NULL REFERENCES catalog_groups (id) ON DELETE CASCADE,
+    PRIMARY KEY (zakazchik_id, catalog_group_id)
+)
+"""
+
+
+def _apply_v7(conn) -> None:
+    """Группы доступа каталога (п.B1 ТЗ 27.12): справочник кодов + связь
+    многие-ко-многим с заказчиками. Автозаполнение кодами из АКТИВНОЙ
+    версии тарифа (NULL/пустые пропускаются). Идемпотентно."""
+    conn.execute(text(_CREATE_CATALOG_GROUPS_SQL))
+    conn.execute(text(_CREATE_ZAKAZCHIK_CATALOG_GROUPS_SQL))
+    conn.execute(
+        text("CREATE UNIQUE INDEX IF NOT EXISTS ux_catalog_group_code ON catalog_groups (code)")
+    )
+
+    # Автозаполнение: коды групп активных (не архивных) версий тарифа
+    conn.execute(
+        text(
+            "INSERT OR IGNORE INTO catalog_groups (code, name, is_active) "
+            "SELECT DISTINCT t.catalog_group, NULL, 1 "
+            "FROM tarif t "
+            "WHERE t.catalog_group IS NOT NULL AND TRIM(t.catalog_group) != '' "
+            "AND EXISTS ("
+            "  SELECT 1 FROM tarif_versions tv "
+            "  WHERE tv.id = t.version_id AND tv.is_archived = 0)"
+        )
+    )
+    return None
+
+
 def ensure_schema(engine: Engine) -> int:
     """Доводит схему базы до SCHEMA_VERSION. Возвращает итоговую версию."""
     with engine.begin() as conn:
@@ -302,6 +345,9 @@ def ensure_schema(engine: Engine) -> int:
         if version < 6:
             _apply_v6(conn)
             version = 6
+        if version < 7:
+            _apply_v7(conn)
+            version = 7
         conn.execute(text(f"PRAGMA user_version = {version}"))
         logger.info("Схема БД обновлена до версии %s", version)
         return version

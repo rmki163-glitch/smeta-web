@@ -23,6 +23,11 @@ class Zakazchik(Base):
     responsible_persons = relationship("ResponsiblePerson", back_populates="zakazchik",
                                        cascade="all, delete-orphan")
     smetas = relationship("Smeta", back_populates="zakazchik")
+    catalog_groups = relationship(
+        "CatalogGroup",
+        secondary="zakazchik_catalog_groups",
+        back_populates="zakazchiki",
+    )
 
     def __repr__(self):
         return f"<Zakazchik(code='{self.code}', name='{self.name}')>"

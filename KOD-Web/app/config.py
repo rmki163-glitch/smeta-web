@@ -62,11 +62,12 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 # Фильтры отображения
 try:
-    from app.formatting import format_price, format_date, format_nds
+    from app.formatting import format_price, format_date, format_nds, nds_rate_int
 
     templates.env.filters["format_price"] = format_price
     templates.env.filters["format_date"] = format_date
     templates.env.filters["format_nds"] = format_nds
+    templates.env.filters["nds_rate_int"] = nds_rate_int
 except ImportError:
     pass
 

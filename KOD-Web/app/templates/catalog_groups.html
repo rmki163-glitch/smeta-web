@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Группы доступа каталога{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>🗺 Группы доступа каталога</h2>
+    <a href="/tarif" class="btn btn-outline-secondary">К каталогу</a>
+</div>
+
+{% if msg %}
+{% set alert_type = msg_type if msg_type in ['success', 'danger', 'warning', 'info'] else 'info' %}
+<div class="alert alert-{{ alert_type }} alert-dismissible fade show" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-header"><strong>Добавить группу</strong></div>
+    <div class="card-body">
+        <p class="small text-muted mb-2">
+            Код группы — как в колонке «Группа доступа каталога» тарифа (например «8.ПФО», «348.00048»).
+            Группу можно привязать к нескольким заказчикам; заказчику — несколько групп.
+            Удаление групп запрещено: на код могут ссылаться позиции тарифа (используйте деактивацию).
+        </p>
+        <form method="post" action="/catalog-groups/add" class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <div class="col-md-3 col-6">
+                <label class="form-label small mb-1">Код *</label>
+                <input type="text" name="code" class="form-control form-control-sm" required maxlength="100">
+            </div>
+            <div class="col-md-4 col-6">
+                <label class="form-label small mb-1">Имя (город/объект)</label>
+                <input type="text" name="name" class="form-control form-control-sm" maxlength="255">
+            </div>
+            <div class="col-md-3 col-6">
+                <button type="submit" class="btn btn-sm btn-primary">➕ Добавить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if groups %}
+<div class="table-responsive">
+    <table class="table table-striped table-bordered table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Код</th>
+                <th>Имя (город)</th>
+                <th>Позиций тарифа</th>
+                <th>Заказчики</th>
+                <th>Статус</th>
+                <th style="width: 1%;">Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for g in groups %}
+            {% set count = usage.counts.get(g.code, 0) %}
+            {% set zaks = usage.zak_by_group.get(g.id, []) %}
+            <tr>
+                <td colspan="6" class="p-0 border-0">
+                    <details class="p-2">
+                        <summary class="d-flex flex-wrap gap-3 align-items-center" style="list-style: none;">
+                            <strong>{{ g.code }}</strong>
+                            <span>{{ g.name or '—' }}</span>
+                            <span class="badge bg-secondary">{{ count }} поз.</span>
+                            <span>
+                                {% if zaks %}
+                                {% for z in zaks %}<span class="badge bg-info text-dark">{{ z.name }}</span> {% endfor %}
+                                {% else %}
+                                <span class="badge bg-warning text-dark">без заказчиков</span>
+                                {% endif %}
+                            </span>
+                            {% if g.is_active %}
+                            <span class="badge bg-success">активна</span>
+                            {% else %}
+                            <span class="badge bg-light text-muted">деактивирована</span>
+                            {% endif %}
+                        </summary>
+                        <div class="row g-2 mt-2">
+                            <div class="col-auto">
+                                <form method="post" action="/catalog-groups/{{ g.id }}/rename" class="d-flex gap-2 align-items-end">
+                                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                    <div>
+                                        <label class="form-label small mb-1">Код</label>
+                                        <input type="text" name="code" class="form-control form-control-sm" value="{{ g.code }}" maxlength="100" required>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1">Имя</label>
+                                        <input type="text" name="name" class="form-control form-control-sm" value="{{ g.name or '' }}" maxlength="255">
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">💾 Сохранить</button>
+                                </form>
+                            </div>
+                            <div class="col-auto">
+                                <form method="post" action="/catalog-groups/{{ g.id }}/toggle">
+                                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                    {% if g.is_active %}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning">⏸ Деактивировать</button>
+                                    {% else %}
+                                    <button type="submit" class="btn btn-sm btn-outline-success">▶ Активировать</button>
+                                    {% endif %}
+                                </form>
+                            </div>
+                        </div>
+                    </details>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-warning">
+    <strong>Справочник пуст.</strong> Коды групп появятся автоматически из активной версии тарифа при миграции
+    или после импорта тарифа; также их можно добавить вручную.
+</div>
+{% endif %}
+
+{% endblock %}

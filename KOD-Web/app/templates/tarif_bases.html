@@ -44,7 +44,7 @@
                         <label class="form-label">Ставка НДС по договору</label>
                         <select name="nds_rate_id" class="form-select">
                             {% for rate in nds_rates %}
-                            <option value="{{ rate.id }}">{{ rate.rate }}% ({{ rate.description }})</option>
+                            <option value="{{ rate.id }}">{{ rate.rate | nds_rate_int }}% ({{ rate.description }})</option>
                             {% endfor %}
                         </select>
                     </div>

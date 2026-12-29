@@ -61,6 +61,9 @@ def bootstrap_database():
 
     Base.metadata.create_all(bind=engine)
 
+    # Справочники: при пустой базе создаются базовые НДС/единицы/типы работ
+    from app.services.reference_data import seed_reference_data
+
     # Каталог тарифа: при первом запуске импортируется из Excel дистрибутива
     from app.models import Tarif
     from app.services.auth_service import ensure_default_admin
@@ -68,6 +71,9 @@ def bootstrap_database():
 
     db = SessionLocal()
     try:
+        seeded = seed_reference_data(db)
+        if any(seeded.values()):
+            print(f"  Справочники заполнены: {seeded}")
         admin, password = ensure_default_admin(db)
         if admin is not None and password:
             # Однократная выдача временного пароля в консоль (ТЗ, п. 1.5);

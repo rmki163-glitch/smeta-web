@@ -62,13 +62,14 @@
                     {{ nav_item("/stores/access", "Доступ инженеров") }}
                     {% endif %}
                     {% if nav_user and nav_user.is_admin %}
-                    {% set admin_active = nav_path.startswith("/tarif/bases") or nav_path.startswith("/utilities") or nav_path.startswith("/users") %}
+                    {% set admin_active = nav_path.startswith("/tarif/bases") or nav_path.startswith("/utilities") or nav_path.startswith("/users") or nav_path.startswith("/catalog-groups") %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {% if admin_active %}active fw-bold{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             Администрирование
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="/tarif/bases">Управление расценками</a></li>
+                            <li><a class="dropdown-item" href="/catalog-groups">Группы доступа</a></li>
                             <li><a class="dropdown-item" href="/utilities">Утилиты</a></li>
                             <li><a class="dropdown-item" href="/users">Пользователи</a></li>
                         </ul>

@@ -98,7 +98,7 @@
                             <option value="">— выберите договор —</option>
                             {% for d in dogovory %}
                             <option value="{{ d.id }}" {% if matched_dogovor and d.id == matched_dogovor.id %}selected{% endif %}>
-                                {{ d.number }}{% if d.nds_rate %} (НДС {{ d.nds_rate.rate | int }}%){% endif %}
+                                {{ d.number }}{% if d.nds_rate %} ({{ d.nds_rate.rate | format_nds }}){% endif %}
                             </option>
                             {% endfor %}
                         </select>

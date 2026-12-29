@@ -19,6 +19,7 @@
                 <th style="width: 100px;">Код</th>
                 <th style="width: 120px;">Код магазина</th>
                 <th>Наименование</th>
+                <th>Группы</th>
                 <th>Адрес</th>
                 <th style="width: 130px;">Дата создания</th>
                 <th style="width: 220px;">Действия</th>
@@ -36,6 +37,13 @@
                     {% endif %}
                 </td>
                 <td>{{ item.name }}</td>
+                <td>
+                    {% if item.catalog_groups %}
+                    {% for g in item.catalog_groups %}<span class="badge bg-secondary">{{ g.code }}{% if g.name %} ({{ g.name }}){% endif %}</span> {% endfor %}
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
                 <td>{{ item.address or '-' }}</td>
                 <td>{{ item.created_at.strftime('%d.%m.%Y') if item.created_at else '-' }}</td>
                 <td>

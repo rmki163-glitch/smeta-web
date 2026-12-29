@@ -16,7 +16,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request, Form, Query, Depends, Body, File, UploadFile
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import case, cast, Float, func, or_
+from sqlalchemy import case, cast, Float, func, or_, false as sqlalchemy_false
 from starlette.concurrency import run_in_threadpool
 
 from app.access import (
@@ -27,12 +27,14 @@ from app.config import templates, DATA_DIR, MAX_UPLOAD_MB
 from app.db import get_db
 from app.models import (
     Zakazchik, Dogovor, Tarif, TarifVersion, Smeta, SmetaItem, SmetaCost, SmetaApproval, WorkType, Unit, NdsRate, User, ROLE_ADMIN, ROLE_ENGINEER,
+    CatalogGroup,
 )
 from app.services import tarif_service, smeta_service, export_service, smeta_approval_service
+from app.services import catalog_group_service
 from app.services.tarif_import import parse_tarif_file, import_tarif_versioned
 from app.services.smeta_cost_service import (
     CASH_RETENTION_RATE, get_costs_by_smeta, update_cost, calculate_profitability, add_cost, delete_cost, patch_cost,
-    calculate_contractor_payout, get_contractor_payout_params, save_contractor_payout_params,
+    calculate_contractor_payout, get_contractor_margin,
 )
 
 from app.services import settings_service
@@ -176,11 +178,14 @@ async def zakazchiki_page(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/zakazchiki/create")
-async def zakazchik_create_form(request: Request):
+async def zakazchik_create_form(request: Request, db: Session = Depends(get_db)):
     denied = _manage_denied(request)
     if denied:
         return denied
-    return templates.TemplateResponse(request, "zakazchik_form.html", {"zakazchik": None})
+    return templates.TemplateResponse(
+        request, "zakazchik_form.html",
+        {"zakazchik": None, "all_groups": catalog_group_service.get_all_groups(db, only_active=True)},
+    )
 
 
 @router.post("/zakazchiki/create")
@@ -190,6 +195,9 @@ async def zakazchik_create_submit(
     name: str = Form(...),
     address: str = Form(""),
     store_code: str = Form(""),
+    catalog_group_ids: List[str] = Form([]),
+    new_group_code: str = Form(""),
+    new_group_name: str = Form(""),
     db: Session = Depends(get_db),
 ):
     denied = _manage_denied(request)
@@ -210,6 +218,15 @@ async def zakazchik_create_submit(
     )
     db.add(new_zakazchik)
     db.commit()
+
+    # Группы доступа: выбранные чекбоксы + inline-добавленная группа
+    group_ids = [int(gid) for gid in catalog_group_ids if str(gid).isdigit()]
+    if (new_group_code or "").strip():
+        group = catalog_group_service.get_or_create_group(db, new_group_code, new_group_name)
+        db.commit()
+        group_ids.append(group.id)
+    if group_ids:
+        catalog_group_service.set_zakazchik_groups(db, new_zakazchik.id, group_ids)
     return RedirectResponse(url="/zakazchiki", status_code=303)
 
 
@@ -223,7 +240,14 @@ async def zakazchik_edit_form(request: Request, zakazchik_id: int, db: Session =
         return templates.TemplateResponse(
             request, "error.html", {"message": "Заказчик не найден"}, status_code=404,
         )
-    return templates.TemplateResponse(request, "zakazchik_form.html", {"zakazchik": zakazchik})
+    return templates.TemplateResponse(
+        request, "zakazchik_form.html",
+        {
+            "zakazchik": zakazchik,
+            "all_groups": catalog_group_service.get_all_groups(db, only_active=True),
+            "selected_group_ids": {g.id for g in catalog_group_service.get_zakazchik_groups(db, zakazchik_id)},
+        },
+    )
 
 
 @router.post("/zakazchiki/{zakazchik_id}/edit")
@@ -234,6 +258,9 @@ async def zakazchik_edit_submit(
     name: str = Form(...),
     address: str = Form(""),
     store_code: str = Form(""),
+    catalog_group_ids: List[str] = Form([]),
+    new_group_code: str = Form(""),
+    new_group_name: str = Form(""),
     db: Session = Depends(get_db),
 ):
     denied = _manage_denied(request)
@@ -257,6 +284,14 @@ async def zakazchik_edit_submit(
         zakazchik.address = address.strip()
         zakazchik.store_code = store_code.strip() or None
         db.commit()
+
+        # Группы: атомарно (удалить лишние, добавить новые) + inline-группа
+        group_ids = [int(gid) for gid in catalog_group_ids if str(gid).isdigit()]
+        if (new_group_code or "").strip():
+            group = catalog_group_service.get_or_create_group(db, new_group_code, new_group_name)
+            db.commit()
+            group_ids.append(group.id)
+        catalog_group_service.set_zakazchik_groups(db, zakazchik_id, group_ids)
     return RedirectResponse(url="/zakazchiki", status_code=303)
 
 
@@ -526,6 +561,7 @@ async def work_type_delete(request: Request, work_type_id: int, db: Session = De
 @router.get("/tarif")
 async def tarif_page(
     request: Request,
+    zakazchik: str = Query(None),
     category: str = Query(None),
     catalog_description: str = Query(None),
     description: str = Query(None),
@@ -543,6 +579,7 @@ async def tarif_page(
     db: Session = Depends(get_db),
 ):
     stats = {"tarif_count": tarif_service.active_tarif_query(db).count()}
+    zakazchiki_for_filter = catalog_group_service.zakazchiki_with_groups(db)
     contract_numbers = tarif_service.get_unique_contract_numbers(db)
     categories = tarif_service.get_unique_categories(db)
 
@@ -563,12 +600,25 @@ async def tarif_page(
         msg = "Некорректное значение: " + ", ".join(errors)
         msg_type = "danger"
 
+    zak_val = (zakazchik or "").strip()
     contract_val = (contract_number or "").strip()
     lm_val = (lm_code or "").strip()
     line_val = (catalog_line or "").strip()
 
+    # Группы выбранного заказчика (для фильтра по catalog_group)
+    zak_group_codes: List[str] = []
+    zak_id_selected: int | None = None
+    if zak_val and zak_val != "__none__":
+        try:
+            zak_id_selected = int(zak_val)
+        except (TypeError, ValueError):
+            zak_id_selected = None
+        if zak_id_selected:
+            zak_group_codes = catalog_group_service.get_zakazchik_group_codes(db, zak_id_selected)
+
     has_filters = bool(
-        (category and category.strip())
+        zak_val
+        or (category and category.strip())
         or (catalog_description and catalog_description.strip())
         or (description and description.strip())
         or contract_val
@@ -581,6 +631,31 @@ async def tarif_page(
     )
 
     def _apply_filters(query):
+        if zak_val:
+            if zak_val == "__none__":
+                # Позиции, чей код группы не привязан ни к одному активному заказчику
+                bound_codes = {
+                    g.code
+                    for g in db.query(CatalogGroup).filter(CatalogGroup.is_active.is_(True)).all()
+                }
+                linked = {
+                    g.code
+                    for z in catalog_group_service.zakazchiki_with_groups(db)
+                    for g in catalog_group_service.get_zakazchik_groups(db, z.id)
+                }
+                unbound = bound_codes - linked
+                query = query.filter(
+                    or_(
+                        Tarif.catalog_group.is_(None),
+                        func.trim(Tarif.catalog_group) == "",
+                        Tarif.catalog_group.in_(unbound) if unbound else sqlalchemy_false(),
+                    )
+                )
+            elif zak_group_codes:
+                query = query.filter(Tarif.catalog_group.in_(zak_group_codes))
+            else:
+                # Заказчик выбран, но активные группы удалены — пусто
+                query = query.filter(sqlalchemy_false())
         if contract_val:
             if contract_val == "__none__":
                 query = query.filter(
@@ -616,8 +691,9 @@ async def tarif_page(
     else:
         base = tarif_service.active_tarif_query(db)
 
-    # Сортировка по ТЗ: договор → категория → описание → № каталога и строки
+    # Сортировка по ТЗ: группа → договор → категория → описание → № каталога и строки
     base = base.order_by(
+        func.smeta_lower(func.coalesce(Tarif.catalog_group, "")),
         func.smeta_lower(func.coalesce(Tarif.contract_number, "")),
         func.smeta_lower(func.coalesce(Tarif.category, "")),
         func.smeta_lower(func.coalesce(Tarif.description, "")),
@@ -640,15 +716,24 @@ async def tarif_page(
 
     items = base.offset((current_page - 1) * page_limit).limit(page_limit).all()
 
+    # Код → имя группы для колонки «Группа»
+    group_names = {
+        g.code: g.name
+        for g in db.query(CatalogGroup).filter(CatalogGroup.is_active.is_(True)).all()
+    }
+
     return templates.TemplateResponse(
         request, "tarif.html",
         {
             "items": items,
             "categories": categories,
             "contract_numbers": contract_numbers,
+            "zakazchiki_for_filter": zakazchiki_for_filter,
+            "group_names": group_names,
             "stats": stats,
             "nds_rates": db.query(NdsRate).all(),
             "filters": {
+                "zakazchik": zak_val,
                 "category": category or "",
                 "catalog_description": catalog_description or "",
                 "description": description or "",
@@ -674,6 +759,114 @@ async def tarif_page(
     )
 
 
+@router.get("/tarif/customer-items")
+async def tarif_customer_items_ajax(
+    request: Request,
+    zakazchik: str = Query(""),
+    page: str = Query("1"),
+    limit: str = Query("50"),
+    db: Session = Depends(get_db),
+):
+    """AJAX мгновенного вывода расценок заказчика (п.B5 ТЗ 27.12).
+
+    Все позиции активной версии, у которых catalog_group входит в ЛЮБУЮ
+    группу заказчика (IN); пагинация сетевой версии сохраняется.
+    """
+    value = (zakazchik or "").strip()
+    if not value:
+        return JSONResponse({"ok": True, "items": [], "total_count": 0, "page": 1, "total_pages": 1})
+
+    page_limit = 50
+    try:
+        if limit:
+            page_limit = int(limit)
+    except (TypeError, ValueError):
+        pass
+    if page_limit not in TARIF_PAGE_LIMITS:
+        page_limit = 50
+
+    query = tarif_service.active_tarif_query(db)
+    if value == "__none__":
+        bound_codes = {
+            g.code
+            for g in db.query(CatalogGroup).filter(CatalogGroup.is_active.is_(True)).all()
+        }
+        linked = {
+            g.code
+            for z in catalog_group_service.zakazchiki_with_groups(db)
+            for g in catalog_group_service.get_zakazchik_groups(db, z.id)
+        }
+        unbound = bound_codes - linked
+        query = query.filter(
+            or_(
+                Tarif.catalog_group.is_(None),
+                func.trim(Tarif.catalog_group) == "",
+                Tarif.catalog_group.in_(unbound) if unbound else sqlalchemy_false(),
+            )
+        )
+    else:
+        try:
+            zak_id = int(value)
+        except (TypeError, ValueError):
+            return JSONResponse({"ok": False, "error": "Некорректный заказчик"}, status_code=400)
+        codes = catalog_group_service.get_zakazchik_group_codes(db, zak_id)
+        if not codes:
+            return JSONResponse({"ok": True, "items": [], "total_count": 0, "page": 1, "total_pages": 1})
+        query = query.filter(Tarif.catalog_group.in_(codes))
+
+    total_count = query.count()
+    total_pages = max(1, (total_count + page_limit - 1) // page_limit)
+    current_page = 1
+    try:
+        if page:
+            current_page = int(page)
+    except (TypeError, ValueError):
+        current_page = 1
+    current_page = max(1, min(current_page, total_pages))
+
+    items = (
+        query.order_by(
+            func.smeta_lower(func.coalesce(Tarif.catalog_group, "")),
+            func.smeta_lower(func.coalesce(Tarif.contract_number, "")),
+            func.smeta_lower(func.coalesce(Tarif.category, "")),
+            func.smeta_lower(func.coalesce(Tarif.description, "")),
+            func.coalesce(Tarif.catalog_line, ""),
+        )
+        .offset((current_page - 1) * page_limit)
+        .limit(page_limit)
+        .all()
+    )
+
+    group_names = {
+        g.code: g.name
+        for g in db.query(CatalogGroup).filter(CatalogGroup.is_active.is_(True)).all()
+    }
+    return JSONResponse({
+        "ok": True,
+        "items": [
+            {
+                "id": t.id,
+                "catalog_group": t.catalog_group or "",
+                "group_label": (
+                    f"{t.catalog_group} ({group_names[t.catalog_group]})"
+                    if t.catalog_group and t.catalog_group in group_names
+                    else (t.catalog_group or "")
+                ),
+                "contract_number": t.contract_number or "",
+                "category": t.category or "",
+                "description": t.description or "",
+                "unit": t.unit or "",
+                "price": float(t.price or 0),
+                "nds_rate": t.nds_rate or "",
+            }
+            for t in items
+        ],
+        "total_count": total_count,
+        "page": current_page,
+        "total_pages": total_pages,
+    })
+
+
 @router.get("/tarif/categories")
 async def tarif_categories_ajax(
     request: Request,
@@ -687,6 +880,113 @@ async def tarif_categories_ajax(
     else:
         categories = tarif_service.get_unique_categories_by_contract(db, value)
     return JSONResponse({"ok": True, "categories": categories})
+
+
+# ==================== ГРУППЫ ДОСТУПА КАТАЛОГА (п.B3 ТЗ 27.12) ====================
+
+@router.get("/catalog-groups")
+async def catalog_groups_page(request: Request, db: Session = Depends(get_db)):
+    """Справочник групп доступа: код, имя, счётчик позиций, заказчики."""
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    groups = catalog_group_service.get_all_groups(db)
+    usage = catalog_group_service.groups_usage(db)
+    return templates.TemplateResponse(
+        request, "catalog_groups.html",
+        {
+            "groups": groups,
+            "usage": usage,
+            "msg": request.query_params.get("msg", ""),
+            "msg_type": request.query_params.get("msg_type", "info"),
+        },
+    )
+
+
+@router.post("/catalog-groups/add")
+async def catalog_group_add(
+    request: Request,
+    code: str = Form(...),
+    name: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Добавить группу (или вернуть существующую, если код уже есть)."""
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    try:
+        group = catalog_group_service.get_or_create_group(db, code, name)
+        db.commit()
+    except ValueError as e:
+        return RedirectResponse(
+            f"/catalog-groups?msg={quote(str(e))}&msg_type=danger", status_code=303
+        )
+    existed = "уже существует — открыта для редактирования" if group.id else ""
+    msg = f"Группа «{group.code}» сохранена" + (f" ({existed})" if existed else "")
+    return RedirectResponse(f"/catalog-groups?msg={quote(msg)}&msg_type=success", status_code=303)
+
+
+@router.post("/catalog-groups/{group_id}/rename")
+async def catalog_group_rename(
+    request: Request,
+    group_id: int,
+    code: str = Form(...),
+    name: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Переименовать группу (код и/или человекочитаемое имя)."""
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    group = db.get(CatalogGroup, group_id)
+    if group is None:
+        return RedirectResponse(
+            quote("/catalog-groups?msg=Группа не найдена&msg_type=danger"), status_code=303
+        )
+    new_code = (code or "").strip()
+    if not new_code:
+        return RedirectResponse(
+            quote("/catalog-groups?msg=Код группы не может быть пустым&msg_type=danger"),
+            status_code=303,
+        )
+    duplicate = catalog_group_service.get_group_by_code(db, new_code)
+    if duplicate is not None and duplicate.id != group.id:
+        return RedirectResponse(
+            quote(f"/catalog-groups?msg=Код «{new_code}» уже у другой группы&msg_type=danger"),
+            status_code=303,
+        )
+    group.code = new_code
+    group.name = (name or "").strip() or None
+    db.commit()
+    return RedirectResponse(
+        quote(f"/catalog-groups?msg=Группа «{new_code}» обновлена&msg_type=success"),
+        status_code=303,
+    )
+
+
+@router.post("/catalog-groups/{group_id}/toggle")
+async def catalog_group_toggle(
+    request: Request,
+    group_id: int,
+    db: Session = Depends(get_db),
+):
+    """Деактивировать/активировать группу (удаление запрещено — на неё
+    могут ссылаться позиции тарифа)."""
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    group = db.get(CatalogGroup, group_id)
+    if group is None:
+        return RedirectResponse(
+            quote("/catalog-groups?msg=Группа не найдена&msg_type=danger"), status_code=303
+        )
+    group.is_active = not group.is_active
+    db.commit()
+    state = "активирована" if group.is_active else "деактивирована"
+    return RedirectResponse(
+        quote(f"/catalog-groups?msg=Группа «{group.code}» {state}&msg_type=success"),
+        status_code=303,
+    )
 
 
 def _clear_tarif_catalog(db: Session) -> int:
@@ -706,6 +1006,21 @@ def _clear_tarif_catalog(db: Session) -> int:
 def _tarif_flash_redirect(msg: str, msg_type: str = "success") -> RedirectResponse:
     return RedirectResponse(
         url=f"/tarif/bases?msg={quote(msg)}&msg_type={msg_type}", status_code=303
+    )
+
+
+def _new_groups_notice(db: Session) -> str:
+    """Уведомление п.B7: коды групп, появившиеся в тарифе, но отсутствующие
+    в справочнике (создаются автоматически; пользователю — напоминание
+    привязать их заказчикам). Не блокирует импорт."""
+    created = catalog_group_service.ensure_groups_from_tarif(db)
+    if not created:
+        return ""
+    codes = ", ".join(g.code for g in created[:15])
+    suffix = f" и ещё {len(created) - 15}" if len(created) > 15 else ""
+    return (
+        f"Появились коды групп, не привязанные к заказчикам: {codes}{suffix}. "
+        "Добавьте их в справочник «Группы доступа» и привяжите заказчикам"
     )
 
 
@@ -1030,9 +1345,11 @@ async def tarif_import_submit(
         create_dogovory=not skip_dogovor,
     )
     _tarif_search_cache.clear()
-    return _tarif_flash_redirect(
-        _import_result_message(result, contract, zakazchik_name, zakazchik_note, skipped)
-    )
+    message = _import_result_message(result, contract, zakazchik_name, zakazchik_note, skipped)
+    notice = _new_groups_notice(db)
+    if notice:
+        message += ". " + notice
+    return _tarif_flash_redirect(message)
 
 
 @router.post("/tarif/import/confirm")
@@ -1093,9 +1410,11 @@ async def tarif_import_confirm(
     except OSError:
         pass
 
-    return _tarif_flash_redirect(
-        _import_result_message(result, contract, zakazchik_name, zakazchik_note, skipped)
-    )
+    message = _import_result_message(result, contract, zakazchik_name, zakazchik_note, skipped)
+    notice = _new_groups_notice(db)
+    if notice:
+        message += ". " + notice
+    return _tarif_flash_redirect(message)
 
 
 @router.post("/tarif/bases/{version_id}/delete")
@@ -1902,46 +2221,38 @@ async def smeta_profit_json(request: Request, smeta_id: int, db: Session = Depen
     if denied:
         return denied
     profitability = calculate_profitability(db, smeta_id)
-    return JSONResponse({"ok": True, "profitability": profitability})
+    contractor_payout = calculate_contractor_payout(db, smeta_id)
+    return JSONResponse({
+        "ok": True,
+        "profitability": profitability,
+        "contractor_payout": contractor_payout,
+    })
 
 
 @router.get("/smeta/{smeta_id}/contractor-payout")
-async def smeta_contractor_payout_json(request: Request, smeta_id: int, db: Session = Depends(get_db)):
-    """Выплата подрядчику: параметры + расчёт по формуле ТЗ (п.4)."""
+async def smeta_contractor_payout_json(
+    request: Request,
+    smeta_id: int,
+    margin: str = Query(None),
+    db: Session = Depends(get_db),
+):
+    """AJAX-пересчёт блока «Перевод подрядчикам» (п.4.3 ТЗ).
+
+    margin — целевой процент (clamp 0–95); без параметра — из settings.
+    """
     smeta, denied = _smeta_for_view(db, request, smeta_id, json_mode=True)
     if denied:
         return denied
-    return JSONResponse({"ok": True, "payout": calculate_contractor_payout(db, smeta_id)})
-
-
-@router.post("/smeta/{smeta_id}/contractor-payout")
-async def smeta_contractor_payout_save(
-    request: Request,
-    smeta_id: int,
-    payload: dict = Body(default={}),
-    db: Session = Depends(get_db),
-):
-    """Сохранение параметров выплаты (прайс/процент/доп.) и возврат расчёта."""
-    smeta, denied = _smeta_for_edit(db, request, smeta_id, json_mode=True)
-    if denied:
-        return denied
-
-    def _num(value):
+    target = None
+    if margin is not None and str(margin).strip() != "":
         try:
-            return float(value)
+            target = float(str(margin).replace(",", "."))
         except (TypeError, ValueError):
-            return 0.0
-
-    try:
-        save_contractor_payout_params(
-            db, smeta_id,
-            price=_num(payload.get("price")),
-            percent=max(0.0, min(100.0, _num(payload.get("percent")))),
-            additional=_num(payload.get("additional")),
-        )
-    except ValueError as e:
-        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
-    return JSONResponse({"ok": True, "payout": calculate_contractor_payout(db, smeta_id)})
+            target = None
+    return JSONResponse({
+        "ok": True,
+        "contractor_payout": calculate_contractor_payout(db, smeta_id, target),
+    })
 
 
 @router.post("/settings/ui")
@@ -2159,7 +2470,16 @@ async def smeta_search_tarif(
 
     contract_number = smeta.dogovor.number if smeta.dogovor else None
 
-    cache_key = (smeta_id, contract_number, category, catalog_description, description, pf, pt, pe)
+    # Группы доступа заказчика сметы (п.B6 ТЗ 27.12)
+    zak_group_codes = (
+        catalog_group_service.get_zakazchik_group_codes(db, smeta.zakazchik_id)
+        if smeta.zakazchik_id else []
+    )
+
+    cache_key = (
+        smeta_id, contract_number, category, catalog_description, description, pf, pt, pe,
+        tuple(sorted(zak_group_codes)),
+    )
     now = time.monotonic()
     cached = _tarif_search_cache.get(cache_key)
     if cached and now - cached[0] < _TARIF_CACHE_TTL:
@@ -2175,11 +2495,17 @@ async def smeta_search_tarif(
             price_to=pt,
             price_exact=pe,
             limit=100,
+            catalog_group_codes=(zak_group_codes or None),
         )
         _tarif_search_cache[cache_key] = (now, items)
         if len(_tarif_search_cache) > 200:
             oldest_key = min(_tarif_search_cache, key=lambda k: _tarif_search_cache[k][0])
             _tarif_search_cache.pop(oldest_key, None)
+
+    group_names = {
+        g.code: g.name
+        for g in db.query(CatalogGroup).filter(CatalogGroup.is_active.is_(True)).all()
+    }
 
     return templates.TemplateResponse(
         request, "partials/tarif_search_results.html",
@@ -2187,6 +2513,12 @@ async def smeta_search_tarif(
             "items": items,
             "smeta_id": smeta_id,
             "contract_number": contract_number,
+            "group_names": group_names,
+            "group_filter_hint": (
+                None if zak_group_codes
+                else "Заказчику не назначены группы доступа — показаны все позиции договора. "
+                     "Назначьте группы в карточке заказчика"
+            ),
             "error": "Некорректное значение: " + ", ".join(errors) if errors else None,
         },
     )

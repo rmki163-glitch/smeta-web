@@ -28,7 +28,7 @@
             <td>{{ item.contractor_name }}</td>
             <td>{{ item.contractor_branch }}</td>
             <td>{{ item.contractor_email }}</td>
-            <td>{{ item.nds_rate.rate }}% ({{ item.nds_rate.description }})</td>
+            <td>{{ item.nds_rate.rate | nds_rate_int }}% ({{ item.nds_rate.description }})</td>
             <td>
                 {% if can_manage %}
                 <div class="d-flex gap-2">

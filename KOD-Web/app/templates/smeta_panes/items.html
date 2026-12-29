@@ -100,7 +100,7 @@
                         <td class="text-end"><strong id="totals-wonds">{{ "{:,.2f}".format(smeta.total_without_nds or 0) }} ₽</strong></td>
                     </tr>
                     <tr>
-                        <th>НДС {{ smeta.dogovor.nds_rate.rate if smeta.dogovor and smeta.dogovor.nds_rate else '7' }}%</th>
+                        <th>НДС {{ (smeta.dogovor.nds_rate.rate | nds_rate_int) if smeta.dogovor and smeta.dogovor.nds_rate else 7 }}%</th>
                         <td class="text-end"><strong id="totals-nds">{{ "{:,.2f}".format(smeta.nds_amount or 0) }} ₽</strong></td>
                     </tr>
                     <tr class="table-success">
